@@ -27,7 +27,8 @@ const shifts:S[]=[
 ];
 const fixes=[{id:7,userId:'mint',employee:'Mint Kaew (Mint)',shiftId:null as number|null,date:day(5),in:at(day(5),'10:00'),out:at(day(5),'15:00'),reason:'Phone battery died, worked at the office',status:'pending',decidedBy:null as string|null,decidedAt:null as string|null,note:null as string|null,createdAt:new Date().toISOString(),was:null as null|{in:string;out:string|null;missedOut:boolean}}];
 let enabled=params.get('off')===null;
-const people=[{id:'ploy',name:'Ploy Dee (Ploy)',department:'SEO',type:'employee',member:true,kind:'part-time',wfhDays:[] as number[]},{id:'mint',name:'Mint Kaew (Mint)',department:'Content',type:'employee',member:true,kind:'wfh',wfhDays:[1,5]},{id:'som',name:'Somchai Jaidee (Som)',department:'Sale',type:'employee',member:false,kind:'part-time',wfhDays:[] as number[]}];
+let consented=params.get('consent')!=='new';
+const people=[{id:'ploy',name:'Ploy Dee (Ploy)',department:'SEO',type:'employee',member:true,kind:'part-time',wfhDays:[] as number[],consentedAt:'2026-11-26T03:00:00Z' as string|null},{id:'mint',name:'Mint Kaew (Mint)',department:'Content',type:'employee',member:true,kind:'wfh',wfhDays:[1,5]},{id:'som',name:'Somchai Jaidee (Som)',department:'Sale',type:'employee',member:false,kind:'part-time',wfhDays:[] as number[]}];
 const target=(u:string)=>people.find(p=>p.id===u)?.kind==='wfh'?480:480;
 const out=(s:S)=>({...s,workedMin:worked(s.in,s.out),overtimeMin:Math.max(0,worked(s.in,s.out)-target(s.userId))});
 const fixOut=(f:typeof fixes[number])=>({...f,workedMin:worked(f.in,f.out)});
@@ -35,7 +36,7 @@ const sum=(u:string,from:string)=>shifts.filter(s=>s.userId===u&&s.date>=from).r
 const monday=(()=>{const d=new Date(today+'T00:00:00Z');d.setUTCDate(d.getUTCDate()-((d.getUTCDay()+6)%7));return d.toISOString().slice(0,10);})();
 const state=()=>{const me=role==='wfh'?'mint':'ploy';const p=people.find(x=>x.id===me)!;const mine=shifts.filter(s=>s.userId===me);const wfhDays=role==='office'?[isoDow%7+1]:p.wfhDays.includes(isoDow)||p.kind!=='wfh'?p.wfhDays:[...p.wfhDays,isoDow].sort();
  const openShift=mine.find(s=>!s.out&&!s.missedOut);
- return {ok:true,enabled,member:true,eligible:enabled,kind:role==='parttimer'?'part-time':'wfh',wfhDays:role==='parttimer'?[]:wfhDays,workToday:role==='parttimer'||wfhDays.includes(isoDow),settings:{...settings,workMinutes:role==='parttimer'?420:480},today,
+ return {ok:true,enabled,member:true,eligible:enabled,consented,kind:role==='parttimer'?'part-time':'wfh',wfhDays:role==='parttimer'?[]:wfhDays,workToday:role==='parttimer'||wfhDays.includes(isoDow),settings:{...settings,workMinutes:480},today,
  open:role==='office'?null:openShift?out(openShift):null,shifts:mine.filter(s=>role!=='office'||s.out||s.missedOut).sort((a,b)=>b.in.localeCompare(a.in)).map(out),weekMin:sum(me,monday),monthMin:sum(me,today.slice(0,8)+'01'),
  fixes:fixes.filter(f=>f.userId===me&&f.status!=='cancelled').map(fixOut),team:[],teamFixes:[]};};
 const overview=()=>({ok:true,from:today.slice(0,8)+'01',to:today,today,settings:{...settings,wfhWorkMinutes:480,enabled,updatedAt:new Date().toISOString(),updatedBy:'hr'},people,shifts:shifts.map(out),fixes:fixes.map(fixOut)});
@@ -48,6 +49,8 @@ window.fetch=async(input,init)=>{
  const decide=(id:number,act:string)=>{const f=fixes.find(x=>x.id===id)!;f.status=act==='approve'?'approved':'rejected';f.decidedBy='Lek';if(act==='approve'){const s=shifts.find(x=>x.id===f.shiftId);if(s){s.in=f.in;s.out=f.out;s.missedOut=false;s.edited=true;}else shifts.push({...mk(f.userId,f.employee,f.date,'00:00','01:00'),in:f.in,out:f.out,edited:true,inPhoto:false,outPhoto:false,inLat:null,inLng:null,outLat:null,outLng:null});}};
  if(url.startsWith('/api/attendance')){
   if(!b)return json(state());
+  if(b.action==='consent'){consented=true;return json(state());}
+  if((b.action==='in'||b.action==='out')&&!consented)return json({ok:false,error:'Read and accept the privacy notice before you clock in.'},428);
   if((b.action==='in'||b.action==='out')&&!String(b.photo??'').startsWith('/9j/'))return json({ok:false,error:'Take a photo of yourself at work to clock '+b.action+'.'},422);
   if(b.action==='in'){shifts.push({...mk(me,'Ploy Dee (Ploy)',today,'00:00',null),in:new Date().toISOString()});return json(state());}
   if(b.action==='out'){const s=shifts.find(x=>x.userId===me&&!x.out&&!x.missedOut)!;s.out=new Date(Math.max(Date.now(),+new Date(s.in)+60000)).toISOString();s.outLat=13.7468;s.outLng=100.5391;s.outPhoto=true;return json(state());}

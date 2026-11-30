@@ -34,7 +34,7 @@ export const markPayoutPaid=(month:string,userId?:string)=>call<{people:PayoutPe
 export const markTrip=(id:number,mark:'paid'|'received')=>call<{trip:AdminTrip}>({body:{action:'travel-mark',id,mark}}).then(b=>b.trip);
 export const attendancePhotoUrl=(id:number,kind:'in'|'out')=>`/api/hr-admin?view=attendance-photo&id=${id}&kind=${kind}`;
 export const adminReceiptUrl=(id:string)=>`/api/hr-admin?view=receipt&id=${encodeURIComponent(id)}`;
-export interface AttendancePerson {id:string;name:string;department:string|null;type:'employee'|'intern';member:boolean;kind:import('./attendance').AttendanceKind;wfhDays:number[]}
+export interface AttendancePerson {id:string;name:string;department:string|null;type:'employee'|'intern';member:boolean;kind:import('./attendance').AttendanceKind;wfhDays:number[];consentedAt?:string|null}
 export type AdminShift=import('./attendance').Shift&{userId:string;employee:string};
 export interface AttendanceOverview {from:string;to:string;today:string;settings:import('./attendance').AttendanceSettings&{enabled:boolean;wfhWorkMinutes:number;updatedAt:string;updatedBy:string|null};people:AttendancePerson[];shifts:AdminShift[];fixes:import('./attendance').Fix[]}
 export const loadAttendanceOverview=(from='',to='')=>call<AttendanceOverview>({view:`attendance&from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`});

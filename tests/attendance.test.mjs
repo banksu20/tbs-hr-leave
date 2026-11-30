@@ -31,6 +31,15 @@ test('clock-in stays closed until HR turns it on and adds the person',async()=>{
  st=await emp('attendance-state',{accountId:P});
  assert.equal(st.eligible,true);
  assert.equal((await emp('attendance-state',{accountId:X})).eligible,false);
+ assert.equal(st.consented,false);
+ assert.equal((await emp('attendance-in',{accountId:P,...here})).statusCode,428);
+ assert.equal((await emp('attendance-consent',{accountId:X})).statusCode,403);
+ st=await emp('attendance-consent',{accountId:P});
+ assert.equal(st.ok,true);assert.equal(st.consented,true);
+ assert.equal((await emp('attendance-consent',{accountId:P})).consented,true);
+ assert.equal((await q('SELECT count(*)::int n FROM tbs_attendance_consents WHERE user_id=$1',[P]))[0].n,1);
+ o=await dash('attendance-overview');
+ assert.ok(o.people.find(p=>p.id===P).consentedAt);assert.equal(o.people.find(p=>p.id===X).consentedAt,null);
 });
 
 test('clock in and out records location and counts hours with a 1 hour break',async()=>{
@@ -110,6 +119,7 @@ test('full-time WFH staff clock in only on their WFH days with an 8 hour target'
  assert.equal((await dash('attendance-person-save',{userId:X,member:true,kind:'wfh',wfhDays:[]})).statusCode,422);
  assert.equal((await dash('attendance-person-save',{userId:X,member:true,kind:'wfh',wfhDays:[8]})).statusCode,422);
  let o=await dash('attendance-person-save',{userId:X,member:true,kind:'wfh',wfhDays:[other]});
+ await emp('attendance-consent',{accountId:X});
  let me=o.people.find(p=>p.id===X);assert.equal(me.kind,'wfh');assert.deepEqual(me.wfhDays,[other]);
  let st=await emp('attendance-state',{accountId:X});
  assert.equal(st.kind,'wfh');assert.equal(st.workToday,false);assert.equal(st.settings.workMinutes,480);

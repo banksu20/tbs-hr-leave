@@ -4,7 +4,7 @@ export type FixStatus='pending'|'approved'|'rejected'|'cancelled';
 export interface Fix {id:number;userId:string;employee:string;shiftId:number|null;date:string;in:string;out:string;workedMin:number;reason:string;status:FixStatus;decidedBy:string|null;decidedAt:string|null;note:string|null;createdAt:string;was:{in:string;out:string|null;missedOut:boolean}|null}
 export interface AttendanceSettings {workMinutes:number;breakMinutes:number;breakAfterMinutes:number;locationDays:number}
 export type AttendanceKind='part-time'|'wfh';
-export interface AttendanceState {enabled:boolean;member:boolean;eligible:boolean;kind:AttendanceKind;wfhDays:number[];workToday:boolean;settings:AttendanceSettings;today:string;open:Shift|null;shifts:Shift[];weekMin:number;monthMin:number;fixes:Fix[]}
+export interface AttendanceState {enabled:boolean;member:boolean;eligible:boolean;consented?:boolean;kind:AttendanceKind;wfhDays:number[];workToday:boolean;settings:AttendanceSettings;today:string;open:Shift|null;shifts:Shift[];weekMin:number;monthMin:number;fixes:Fix[]}
 export class AttendanceError extends Error {constructor(message:string,public status:number,public state?:AttendanceState){super(message);}}
 
 const token=()=>{const t=liff.getAccessToken();if(!t)throw new AttendanceError('Please open this page in LINE.',401);return t;};

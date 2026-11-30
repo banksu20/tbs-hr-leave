@@ -929,6 +929,8 @@ export const dashboardThai: Record<string, string> = {
  "Work-from-home days": "วันทำงานที่บ้าน",
  "They can clock in only on these days.": "ลงเวลาได้เฉพาะวันเหล่านี้",
  "Add a person": "เพิ่มคน",
+ "Agreed {0}": "ยินยอมแล้ว {0}",
+ "Not agreed yet": "ยังไม่ยินยอม",
  "Excel": "Excel",
  "Today": "วันนี้",
  "This week": "สัปดาห์นี้",
