@@ -5,19 +5,19 @@ import { useState, useEffect, type ComponentType } from "react";
 import { useNavigate } from "react-router-dom";
 import liff from "@line/liff";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Thermometer, Palmtree, CalendarDays, Users, Plus, ChevronRight, ShieldCheck, GraduationCap, FileCheck2, Car, Clock3, MessageCircleHeart } from "lucide-react";
+import { Thermometer, Palmtree, CalendarDays, Users, Plus, ShieldCheck, GraduationCap, FileCheck2, Car, Clock3, MessageCircleHeart, History } from "lucide-react";
 import { fetchSops } from "@/lib/sop";
 import { loadTravel, money, monthSummary } from "@/lib/travel";
 import { clock, loadAttendance } from "@/lib/attendance";
 import { loadVoice } from "@/lib/voice";
 import HolidaysModal from "./HolidaysModal";
 import { useLeaveQuota } from "@/hooks/useLeaveQuota";
-import tbsLogo from "@/image/TBS-Logo.png";
 import { useLanguage } from "@/hooks/useLanguage";
+import { useNotificationLanguage } from "@/hooks/useNotificationLanguage";
 import TeamCalendar from "./TeamCalendar";
 import { loadTeamMonth, savedTeamMonth, teamDepartments } from "@/lib/teamCalendar";
 import { loadCompanyHolidays, savedCompanyHolidays, type CompanyHoliday } from "@/lib/companyHolidays";
-import { Dialog, DialogContent, DialogTrigger, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 
 const LIFF_ID = "2008617589-89gR1Y3Y";
 
@@ -51,30 +51,33 @@ function BalanceCard({ label, Icon, tone, loading, configured, unlimited, remain
 }) {
   const known = configured && !unlimited && remaining !== null && remaining !== undefined && total !== null && total !== undefined && total > 0;
   const left = known ? Math.max(Number(remaining), 0) : 0;
-  const used = known ? Math.max(Number(total) - Number(remaining), 0) : 0;
   const empty = known && left <= 0;
   const share = known ? Math.min(1, left / Number(total)) : unlimited ? 1 : 0;
-  const blank = ' ';
   return (
-    <button type="button" onClick={onClick} className={`group relative flex flex-col items-center rounded-2xl border bg-linear-to-b/srgb to-white px-2 pt-3 pb-3.5 text-center shadow-xs transition active:scale-[0.97] hover:shadow-sm ${tone.card}`}>
-      <span className={`flex items-center gap-1 text-xs font-bold ${tone.label}`}><Icon className="h-3.5 w-3.5" />{label}</span>
-      <span className="relative mt-2 grid h-[76px] w-[76px] place-items-center">
-        <svg viewBox="0 0 72 72" className="absolute inset-0 h-full w-full -rotate-90" aria-hidden="true">
-          <circle cx="36" cy="36" r="30" fill="none" stroke={tone.track} strokeWidth="7" />
-          {!loading && share > 0 && <circle cx="36" cy="36" r="30" fill="none" stroke={tone.stroke} strokeWidth="7" strokeLinecap="round" strokeDasharray={RING} strokeDashoffset={RING * (1 - share)} className="transition-[stroke-dashoffset] duration-700" />}
-        </svg>
-        {loading ? <Skeleton className="h-6 w-8" /> : (
-          <span className="relative flex flex-col items-center leading-none">
-            <span className={`text-2xl font-extrabold ${empty ? 'text-rose-500' : 'text-slate-900'}`}>{!configured ? '—' : unlimited ? '∞' : known ? left : '—'}</span>
-            {known && <span className="mt-0.5 text-[10px] font-medium text-slate-400">{th ? 'วัน' : left === 1 ? 'day' : 'days'}</span>}
-          </span>
-        )}
+    <button type="button" onClick={onClick} aria-label={`${label} · ${th ? 'ขอลา' : 'Request'}`} className={`relative flex flex-col rounded-2xl border bg-linear-to-b/srgb to-white p-2.5 text-left shadow-xs transition active:scale-[0.97] ${tone.card}`}>
+      <span className={`flex items-center gap-1 text-[11px] font-bold ${tone.label}`}><Icon className="h-3.5 w-3.5" />{label}</span>
+      <span className="mt-1 flex items-baseline gap-1 leading-none">
+        {loading ? <Skeleton className="h-6 w-8" /> : <span className={`text-2xl font-extrabold ${empty ? 'text-rose-500' : 'text-slate-900'}`}>{!configured ? '—' : unlimited ? '∞' : known ? left : '—'}</span>}
+        {!loading && known && <span className="text-[10px] font-semibold text-slate-400">/{total}</span>}
       </span>
-      <span className={`mt-2 text-[10px] font-medium leading-tight ${empty ? 'text-rose-500' : 'text-slate-500'}`}>
-        {loading ? blank : !configured ? (th ? 'ยังไม่กำหนด' : 'Not set') : unlimited ? (th ? 'ไม่จำกัด' : 'No limit') : known ? (empty ? (th ? 'ใช้ครบแล้ว' : 'All used') : (th ? `ใช้ไป ${used} จาก ${total}` : `${used} of ${total} used`)) : blank}
-      </span>
-      <span className={`mt-2.5 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold text-white shadow-xs ${tone.badge}`}><Plus className="h-3 w-3" strokeWidth={3} />{th ? 'ขอลา' : 'Request'}</span>
+      <span className="mt-1.5 h-1 overflow-hidden rounded-full" style={{ background: tone.track }}><span className="block h-full rounded-full transition-all duration-700" style={{ width: `${loading ? 0 : share * 100}%`, background: tone.stroke }} /></span>
+      <span className={`mt-2 inline-flex items-center justify-center gap-0.5 rounded-full py-1 text-[10px] font-bold text-white ${tone.badge}`}><Plus className="h-3 w-3" strokeWidth={3} />{th ? 'ขอลา' : 'Request'}</span>
       <OverQuotaNotice remaining={remaining} configured={configured} unlimited={unlimited} loading={loading} language={th ? 'th' : 'en'} />
+    </button>
+  );
+}
+
+type TileProps = { Icon: ComponentType<{ className?: string }>; label: string; sub: string; icon: string; onClick: () => void; badge?: number; live?: boolean; dark?: boolean; alert?: boolean };
+function Tile({ Icon, label, sub, icon, onClick, badge, live, dark, alert }: TileProps) {
+  return (
+    <button type="button" onClick={onClick} className={`relative flex min-w-0 flex-col items-start rounded-2xl border p-2.5 text-left shadow-xs transition active:scale-[0.96] ${dark ? 'border-slate-900 bg-slate-900' : alert ? 'border-amber-200 bg-amber-50' : 'border-slate-100 bg-white'}`}>
+      <span className={`grid h-9 w-9 place-items-center rounded-xl ${icon}`}><Icon className="h-[18px] w-[18px]" /></span>
+      <span className={`mt-1.5 line-clamp-1 text-[13px] leading-tight font-bold ${dark ? 'text-white' : 'text-slate-800'}`}>{label}</span>
+      <span className={`mt-0.5 flex w-full items-center gap-1 text-[10px] leading-tight font-medium ${dark ? 'text-slate-400' : alert ? 'text-amber-700' : 'text-slate-500'}`}>
+        {live && <span className="relative flex h-1.5 w-1.5 shrink-0"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" /><span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-500" /></span>}
+        <span className="truncate">{sub}</span>
+      </span>
+      {!!badge && <span className="absolute top-2 right-2 grid h-5 min-w-5 place-items-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white">{badge}</span>}
     </button>
   );
 }
@@ -84,6 +87,7 @@ const Dashboard = ({ employeePreview = false, profile, registration }: { employe
   const [openOnLoad] = useState(() => new URLSearchParams(window.location.search).get("open"));
   const [showHolidaysModal, setShowHolidaysModal] = useState(openOnLoad === "holidays");
   const [showTeamCalendar, setShowTeamCalendar] = useState(openOnLoad === "team");
+  const [showLeave, setShowLeave] = useState(openOnLoad === "leave");
   const [userId, setUserId] = useState<string | null>(profile?.userId ?? null);
   const [userName, setUserName] = useState<string>(profile?.displayName ?? "");
   const [pictureUrl, setPictureUrl] = useState<string | undefined>(profile?.pictureUrl);
@@ -102,6 +106,7 @@ const Dashboard = ({ employeePreview = false, profile, registration }: { employe
 
   const { t, language } = useLanguage();
   const th = language === 'th';
+  useNotificationLanguage(employeePreview ? null : userId);
 
   const { policyConfigured, unlimitedLeave, remainingDays, sickRemaining, annualTotal, sickTotal, personalRemaining, personalTotal, isLoading: isQuotaLoading, refetch: refreshQuota } = useLeaveQuota(userId);
 
@@ -112,7 +117,7 @@ const Dashboard = ({ employeePreview = false, profile, registration }: { employe
   const displayDeptName = isTechTeam ? "DEV & UX/UI" : isCreativeTeam ? "Graphic & Content" : cleanDept;
   const isCeo = !employeePreview && (userId === (import.meta.env.VITE_CEO_USER_ID || "Uc229f2377a2b8839adab478d92c0c26f") || import.meta.env.DEV);
 
-  const { full: fullName, nick } = splitName(registeredName);
+  const { nick } = splitName(registeredName);
   const firstName = nick || userName || (th ? 'คุณ' : 'there');
   const greeting = now.hour < 12 ? (th ? 'สวัสดีตอนเช้า' : 'Good morning') : now.hour < 17 ? (th ? 'สวัสดีตอนบ่าย' : 'Good afternoon') : (th ? 'สวัสดีตอนเย็น' : 'Good evening');
   const initials = (firstName || '?').slice(0, 2).toUpperCase();
@@ -202,15 +207,7 @@ const Dashboard = ({ employeePreview = false, profile, registration }: { employe
   };
 
   const nextHoliday = holidays?.find(h => h.date >= now.date);
-  const holidayLine = (() => {
-    if (!holidays) return th ? 'วันหยุดประจำปีของบริษัท' : 'This year’s days off';
-    if (!nextHoliday) return th ? 'ไม่มีวันหยุดเหลือในปีนี้' : 'No more this year';
-    const n = dayDiff(now.date, nextHoliday.date);
-    const when = n === 0 ? (th ? 'วันนี้' : 'today') : n === 1 ? (th ? 'พรุ่งนี้' : 'tomorrow') : (th ? `อีก ${n} วัน` : `in ${n} days`);
-    const day = new Date(nextHoliday.date + 'T12:00:00+07:00').toLocaleDateString(th ? 'th-TH' : 'en-GB', { day: 'numeric', month: 'short', timeZone: 'Asia/Bangkok' });
-    return th ? `ถัดไป ${day} · ${when}` : `Next: ${day} · ${when}`;
-  })();
-  const teamLine = offToday === null ? (displayDeptName || (th ? 'ทีมของคุณ' : 'Your team')) : offToday === 0 ? (th ? 'วันนี้ไม่มีใครลา' : 'Everyone’s in today') : (th ? `วันนี้ลา ${offToday} คน` : `${offToday} off today`);
+  const teamLine = offToday === null ? (displayDeptName || (th ? 'ทีมของคุณ' : 'Your team')) : offToday === 0 ? (th ? 'ไม่มีใครลา' : 'All in today') : (th ? `วันนี้ลา ${offToday} คน` : `${offToday} off today`);
 
   const balances = [
     { key: 'sick' as const, label: th ? 'ลาป่วย' : 'Sick', Icon: Thermometer, remaining: sickRemaining, total: sickTotal },
@@ -218,29 +215,40 @@ const Dashboard = ({ employeePreview = false, profile, registration }: { employe
     { key: 'personal' as const, label: th ? 'ลากิจ' : 'Personal', Icon: CalendarDays, remaining: personalRemaining, total: personalTotal },
   ];
 
+  const nextDay = nextHoliday ? new Date(nextHoliday.date + 'T12:00:00+07:00').toLocaleDateString(th ? 'th-TH' : 'en-GB', { day: 'numeric', month: 'short', timeZone: 'Asia/Bangkok' }) : '';
+  const tiles: (TileProps & { key: string })[] = [
+    { key: 'holidays', Icon: CalendarDays, label: th ? 'วันหยุด' : 'Holidays', sub: !holidays ? '' : nextHoliday ? (th ? `ถัดไป ${nextDay}` : `Next ${nextDay}`) : (th ? 'หมดแล้วปีนี้' : 'None left'), icon: 'bg-emerald-50 text-emerald-600', onClick: () => setShowHolidaysModal(true) },
+    { key: 'team', Icon: Users, label: th ? 'ปฏิทินทีม' : 'Team', sub: teamLine, icon: 'bg-indigo-50 text-indigo-600', onClick: () => setShowTeamCalendar(true) },
+    { key: 'leave', Icon: History, label: th ? 'การลาของฉัน' : 'My leave', sub: th ? 'ประวัติ · ยกเลิก' : 'History · cancel', icon: 'bg-amber-50 text-amber-600', onClick: () => setShowLeave(true) },
+    ...(isIntern ? [{ key: 'uni', Icon: GraduationCap, label: th ? 'กิจกรรม ม.' : 'University', sub: th ? 'ขอลาไปมหาวิทยาลัย' : 'Request a day', icon: 'bg-violet-50 text-violet-600', onClick: () => navigate('/leave-request?type=university') }] : []),
+    { key: 'sops', Icon: FileCheck2, label: th ? 'ระเบียบ' : 'SOPs', sub: sopPending ? (th ? `รอยอมรับ ${sopPending}` : `${sopPending} to accept`) : (th ? 'อ่านแล้วครบ' : 'All read'), icon: sopPending ? 'bg-amber-100 text-amber-700' : 'bg-cyan-50 text-cyan-600', alert: !!sopPending, badge: sopPending ?? 0, onClick: () => navigate('/sops') },
+    ...(attendance ? [{ key: 'clock', Icon: Clock3, label: th ? 'ลงเวลา' : 'Clock in', sub: attendance.open ? (th ? `ตั้งแต่ ${clock(attendance.open)}` : `Since ${clock(attendance.open)}`) : attendance.workToday ? (th ? 'ยังไม่ลงเวลา' : 'Not clocked in') : (th ? 'วันเข้าออฟฟิศ' : 'Office day'), live: !!attendance.open, icon: attendance.open ? 'bg-emerald-500 text-white' : 'bg-emerald-50 text-emerald-600', onClick: () => navigate('/attendance') }] : []),
+    ...(travel?.configured ? [{ key: 'travel', Icon: Car, label: th ? 'ค่าเดินทาง' : 'Travel', sub: travel.open ? (th ? 'กำลังเดินทาง' : 'Trip open') : travel.paper ? (th ? `ส่งใบเสร็จ ${travel.paper}` : `${travel.paper} receipts due`) : travel.trips ? `฿${money(travel.total)}` : (th ? 'ไปพบลูกค้า' : 'Client visits'), live: travel.open, alert: !!travel.paper, badge: travel.paper, icon: 'bg-linear-to-br/srgb from-sky-500 to-indigo-600 text-white', onClick: () => navigate('/travel') }] : []),
+    ...(voice ? [{ key: 'voice', Icon: MessageCircleHeart, label: th ? 'เสียงของคุณ' : 'Your voice', sub: voice.replies ? (th ? `HR ตอบ ${voice.replies}` : `${voice.replies} new repl${voice.replies > 1 ? 'ies' : 'y'}`) : voice.surveys ? (th ? `แบบสอบถาม ${voice.surveys}` : `${voice.surveys} survey${voice.surveys > 1 ? 's' : ''}`) : (th ? 'ส่งความเห็น' : 'Feedback'), badge: voice.surveys + voice.replies, icon: 'bg-linear-to-br/srgb from-violet-500 to-indigo-600 text-white', onClick: () => navigate('/voice') }] : []),
+    ...(isCeo ? [{ key: 'ceo', Icon: ShieldCheck, label: th ? 'หลังบ้าน' : 'CEO', sub: th ? 'อนุมัติและจัดการ' : 'Approvals', dark: true, icon: 'bg-amber-400/15 text-amber-400', onClick: () => navigate('/ceo') }] : []),
+  ];
+
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col">
-      <header className="relative overflow-hidden bg-linear-to-br/srgb from-sky-500 via-sky-600 to-indigo-600 px-5 pt-7 pb-20 text-white rounded-b-[2rem]">
-        <div className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-white/10" />
-        <div className="pointer-events-none absolute -left-10 bottom-0 h-32 w-32 rounded-full bg-white/5" />
-        <div className="relative flex items-center gap-4 pr-14 md:max-w-2xl md:mx-auto">
-          <div className="h-16 w-16 shrink-0 overflow-hidden rounded-2xl bg-white/20 ring-2 ring-white/40 grid place-items-center text-lg font-bold">
+    <div className="min-h-dvh bg-slate-50 pb-[max(1rem,env(safe-area-inset-bottom))]">
+      <header className="relative overflow-hidden rounded-b-[1.75rem] bg-linear-to-br/srgb from-sky-500 via-sky-600 to-indigo-600 px-5 pt-5 pb-14 text-white">
+        <div className="pointer-events-none absolute -top-20 -right-16 h-48 w-48 rounded-full bg-white/10" />
+        <div className="relative flex items-center gap-3 pr-14 md:mx-auto md:max-w-2xl">
+          <div className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-xl bg-white/20 text-base font-bold ring-2 ring-white/40">
             {pictureUrl && !pictureFailed
               ? <img src={pictureUrl} alt="" referrerPolicy="no-referrer" className="h-full w-full object-cover" onError={() => setPictureFailed(true)} />
               : initials}
           </div>
           <div className="min-w-0">
-            <p className="text-sm font-medium text-sky-100">{greeting},</p>
-            <h1 className="truncate text-2xl font-extrabold leading-tight">{registeredName ? firstName : <Skeleton className="h-7 w-32 bg-white/30" />}</h1>
-            <p className="mt-0.5 text-xs leading-snug text-sky-100">{[fullName !== firstName ? fullName : '', displayDeptName].filter(Boolean).join(' · ')}</p>
+            <p className="text-xs font-medium text-sky-100">{greeting}</p>
+            <h1 className="truncate text-xl leading-tight font-extrabold">{registeredName ? firstName : <Skeleton className="h-6 w-28 bg-white/30" />}</h1>
           </div>
         </div>
       </header>
 
-      <main className="relative -mt-14 flex w-full flex-col gap-4 px-4 md:max-w-2xl md:mx-auto">
-        <section className="rounded-3xl bg-white p-4 shadow-md shadow-slate-200/60 border border-slate-100">
-          <div className="mb-3 flex items-baseline justify-between px-1">
-            <h2 className="text-sm font-bold text-slate-800">{th ? 'วันลาคงเหลือ' : 'Your leave balance'}</h2>
+      <main className="relative -mt-10 flex w-full flex-col gap-3 px-4 md:mx-auto md:max-w-2xl">
+        <section className="rounded-3xl border border-slate-100 bg-white p-3 shadow-md shadow-slate-200/60">
+          <div className="mb-2 flex items-baseline justify-between px-1">
+            <h2 className="text-[13px] font-bold text-slate-800">{th ? 'วันลาคงเหลือ' : 'Leave left'}</h2>
             <span className="text-[11px] font-medium text-slate-400">{isIntern ? (th ? 'ตลอดการฝึกงาน' : 'Whole internship') : th ? `ปี ${year + 543}` : year}</span>
           </div>
           <div className="grid grid-cols-3 gap-2">
@@ -249,113 +257,26 @@ const Dashboard = ({ employeePreview = false, profile, registration }: { employe
                 remaining={b.remaining} total={b.total} th={th} onClick={() => navigate(`/leave-request?type=${b.key}`)} />
             ))}
           </div>
-          {isIntern && (
-            <button type="button" onClick={() => navigate('/leave-request?type=university')} className="group mt-2 flex w-full items-center gap-3 rounded-2xl border border-violet-100 bg-linear-to-r/srgb from-violet-50 to-white p-3 text-left shadow-xs transition active:scale-[0.98] hover:border-violet-200 hover:shadow-sm">
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-violet-100 text-violet-600"><GraduationCap className="h-5 w-5" /></span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-sm font-bold text-violet-700">{th ? 'กิจกรรมมหาวิทยาลัย' : 'University activity'}</span>
-                <span className="block text-[11px] text-slate-500">{th ? 'ไม่จำกัดวัน · แนบหลักฐานจากมหาวิทยาลัย' : 'No day limit · attach proof from your university'}</span>
-              </span>
-              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-violet-500 px-2.5 py-1 text-[10px] font-bold text-white shadow-xs"><Plus className="h-3 w-3" strokeWidth={3} />{th ? 'ขอลา' : 'Request'}</span>
-            </button>
-          )}
         </section>
 
-        <div className="grid grid-cols-2 gap-3">
-          <button type="button" onClick={() => setShowHolidaysModal(true)} className="flex flex-col rounded-2xl border border-slate-100 bg-white p-4 text-left shadow-xs transition active:scale-[0.98] hover:border-emerald-200 hover:shadow-sm">
-            <span className="mb-3 grid h-10 w-10 place-items-center rounded-xl bg-emerald-50 text-emerald-600"><CalendarDays className="h-5 w-5" /></span>
-            <span className="text-sm font-bold text-slate-800 leading-snug">{t('company_holidays')}</span>
-            <span className="mt-0.5 text-[11px] font-medium text-emerald-600 leading-snug">{holidayLine}</span>
-          </button>
-
-          <Dialog open={showTeamCalendar} onOpenChange={setShowTeamCalendar}>
-            <DialogTrigger asChild>
-              <button type="button" className="flex flex-col rounded-2xl border border-slate-100 bg-white p-4 text-left shadow-xs transition active:scale-[0.98] hover:border-indigo-200 hover:shadow-sm">
-                <span className="mb-3 grid h-10 w-10 place-items-center rounded-xl bg-indigo-50 text-indigo-600"><Users className="h-5 w-5" /></span>
-                <span className="text-sm font-bold text-slate-800 leading-snug">{t('team_calendar')}</span>
-                <span className="mt-0.5 text-[11px] font-medium text-indigo-600 leading-snug">{teamLine}</span>
-              </button>
-            </DialogTrigger>
-            <DialogContent className="w-[90%] max-w-md rounded-2xl p-0 border-0 overflow-hidden bg-transparent shadow-none">
-              <DialogTitle className="sr-only">{t('team_calendar')}</DialogTitle>
-              {userDept ? (
-                <TeamCalendar department={userDept} userId={userId ?? undefined} />
-              ) : (
-                <div className="p-8 bg-white rounded-2xl text-center"><Skeleton className="w-full h-64" /></div>
-              )}
-            </DialogContent>
-          </Dialog>
-        </div>
-
-        <button type="button" onClick={() => navigate("/sops")} className={`flex w-full items-center gap-3 rounded-2xl border p-4 text-left shadow-xs transition active:scale-[0.98] ${sopPending ? 'border-amber-200 bg-amber-50' : 'border-slate-100 bg-white hover:border-cyan-200'}`}>
-          <span className={`grid h-10 w-10 place-items-center rounded-xl ${sopPending ? 'bg-amber-100 text-amber-700' : 'bg-cyan-50 text-cyan-600'}`}><FileCheck2 className="h-5 w-5" /></span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-sm font-bold text-slate-800">{th ? 'ระเบียบบริษัท' : 'Company SOPs'}</span>
-            <span className={`block text-[11px] font-medium ${sopPending ? 'text-amber-700' : 'text-slate-500'}`}>{sopPending ? (th ? `รออ่านและกดยอมรับ ${sopPending} เรื่อง` : `${sopPending} to read and accept`) : (th ? 'วัฒนธรรม วิธีทำงาน และกติกาข้อมูล' : 'Culture, how we work and data rules')}</span>
-          </span>
-          {!!sopPending && <span className="grid h-6 min-w-6 place-items-center rounded-full bg-amber-500 px-1.5 text-xs font-bold text-white">{sopPending}</span>}
-          <ChevronRight className="h-5 w-5 text-slate-400" />
-        </button>
-
-        {attendance && (
-          <button type="button" onClick={() => navigate("/attendance")} className={`flex w-full items-center gap-3 rounded-2xl border p-4 text-left shadow-xs transition active:scale-[0.98] ${attendance.open ? 'border-emerald-200 bg-emerald-50' : 'border-slate-100 bg-white hover:border-emerald-200'}`}>
-            <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${attendance.open ? 'bg-emerald-500 text-white' : 'bg-emerald-50 text-emerald-600'}`}><Clock3 className="h-5 w-5" /></span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm font-bold text-slate-800">{th ? 'ลงเวลาทำงาน' : 'Clock in'}</span>
-              <span className={`block text-[11px] font-medium ${attendance.open ? 'text-emerald-700' : 'text-slate-500'}`}>{attendance.open ? (th ? `ทำงานตั้งแต่ ${clock(attendance.open)}` : `Working since ${clock(attendance.open)}`) : attendance.workToday ? (th ? 'กดลงเวลาเข้าและออก ดูชั่วโมงของฉัน' : 'Clock in and out, see my hours') : (th ? 'วันนี้เข้าออฟฟิศ ไม่ต้องลงเวลา' : 'Office day today, no clock-in needed')}</span>
-            </span>
-            <ChevronRight className="h-5 w-5 shrink-0 text-slate-400" />
-          </button>
-        )}
-
-        {voice && (
-          <button type="button" onClick={() => navigate("/voice")} className={`flex w-full items-center gap-3 rounded-2xl border p-4 text-left shadow-xs transition active:scale-[0.98] ${voice.surveys || voice.replies ? 'border-indigo-200 bg-indigo-50' : 'border-slate-100 bg-white hover:border-indigo-200'}`}>
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-linear-to-br/srgb from-violet-500 to-indigo-600 text-white"><MessageCircleHeart className="h-5 w-5" /></span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm font-bold text-slate-800">{th ? 'เสียงของคุณ' : 'Your voice'}</span>
-              <span className={`block text-[11px] font-medium ${voice.surveys || voice.replies ? 'text-indigo-700' : 'text-slate-500'}`}>{voice.replies ? (th ? `HR ตอบกลับ ${voice.replies} เรื่อง` : `${voice.replies} new HR repl${voice.replies > 1 ? 'ies' : 'y'}`) : voice.surveys ? (th ? `แบบสอบถาม ${voice.surveys} ชุด` : `${voice.surveys} survey${voice.surveys > 1 ? 's' : ''} to answer`) : (th ? 'ส่งความเห็นถึง HR' : 'Send feedback to HR')}</span>
-            </span>
-            {!!(voice.surveys + voice.replies) && <span className="grid h-6 min-w-6 place-items-center rounded-full bg-indigo-600 px-1.5 text-xs font-bold text-white">{voice.surveys + voice.replies}</span>}
-            <ChevronRight className="h-5 w-5 shrink-0 text-slate-400" />
-          </button>
-        )}
-
-        {travel?.configured && (
-          <button type="button" onClick={() => navigate("/travel")} className={`relative flex w-full items-center gap-3 overflow-hidden rounded-2xl border p-4 text-left shadow-xs transition active:scale-[0.98] ${travel.open ? 'border-sky-200 bg-linear-to-r/srgb from-sky-50 to-indigo-50' : travel.paper ? 'border-amber-200 bg-amber-50' : 'border-slate-100 bg-white hover:border-sky-200'}`}>
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-linear-to-br/srgb from-sky-500 to-indigo-600 text-white shadow-sm shadow-sky-600/20"><Car className="h-5 w-5" /></span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm font-bold text-slate-800">{th ? 'เบิกค่าเดินทาง' : 'Travel claims'}</span>
-              {travel.open
-                ? <span className="flex items-center gap-1.5 truncate text-[11px] font-semibold text-sky-700"><span className="relative flex h-2 w-2 shrink-0"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-sky-400 opacity-75" /><span className="relative inline-flex h-2 w-2 rounded-full bg-sky-500" /></span><span className="truncate">{th ? 'กำลังเดินทาง' : 'Trip in progress'}{travel.client ? ` · ${travel.client}` : ''}</span></span>
-                : travel.paper
-                  ? <span className="block text-[11px] font-semibold text-amber-700">{th ? `ส่งใบเสร็จตัวจริงให้บัญชี ${travel.paper} ใบ` : `${travel.paper} paper receipt${travel.paper > 1 ? 's' : ''} to hand in`}</span>
-                  : <span className="block text-[11px] font-medium text-slate-500">{travel.trips ? (th ? `เดือนนี้ ฿${money(travel.total)} · ${travel.trips} ทริป` : `฿${money(travel.total)} this month · ${travel.trips} trip${travel.trips > 1 ? 's' : ''}`) : (th ? 'ไปพบลูกค้า บันทึกระยะทางและใบเสร็จ' : 'Client visits, distance and receipts')}</span>}
-            </span>
-            {travel.open ? <span className="rounded-full bg-sky-600 px-2.5 py-1 text-[11px] font-bold text-white">{th ? 'เปิด' : 'Open'}</span> : !!travel.paper && <span className="grid h-6 min-w-6 place-items-center rounded-full bg-amber-500 px-1.5 text-xs font-bold text-white">{travel.paper}</span>}
-            <ChevronRight className="h-5 w-5 shrink-0 text-slate-400" />
-          </button>
-        )}
-
-        {isCeo && (
-          <button type="button" onClick={() => navigate("/ceo")} className="flex w-full items-center gap-3 rounded-2xl bg-slate-900 p-4 text-left shadow-xs transition active:scale-[0.98]">
-            <span className="grid h-10 w-10 place-items-center rounded-xl bg-amber-400/15 text-amber-400"><ShieldCheck className="h-5 w-5" /></span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm font-bold text-white">{th ? 'ระบบจัดการหลังบ้าน' : 'CEO dashboard'}</span>
-              <span className="block text-[11px] text-slate-400">{th ? 'อนุมัติคำขอและจัดการพนักงาน' : 'Approve requests and manage staff'}</span>
-            </span>
-            <ChevronRight className="h-5 w-5 text-slate-500" />
-          </button>
-        )}
+        <nav className="grid grid-cols-3 gap-2">
+          {tiles.map(({ key, ...tile }) => <Tile key={key} {...tile} />)}
+        </nav>
       </main>
 
-      <EmployeeCancellations userId={userId} onChanged={refreshQuota} />
+      <Dialog open={showTeamCalendar} onOpenChange={setShowTeamCalendar}>
+        <DialogContent className="w-[90%] max-w-md rounded-2xl p-0 border-0 overflow-hidden bg-transparent shadow-none">
+          <DialogTitle className="sr-only">{t('team_calendar')}</DialogTitle>
+          {userDept ? <TeamCalendar department={userDept} userId={userId ?? undefined} /> : <div className="p-8 bg-white rounded-2xl text-center"><Skeleton className="w-full h-64" /></div>}
+        </DialogContent>
+      </Dialog>
 
-      <footer className="py-6 flex flex-col items-center border-t border-slate-100 bg-white mt-auto">
-        <img src={tbsLogo} alt="TBS Logo" className="h-7 w-auto opacity-80" />
-        <span className="text-[10px] font-medium text-slate-400 mt-2 tracking-wide">
-          © {new Date().getFullYear()} TBS MARKETING
-        </span>
-      </footer>
+      <Dialog open={showLeave} onOpenChange={setShowLeave}>
+        <DialogContent className="inset-x-0 top-[8dvh] mx-auto max-h-[84dvh] w-[92%] max-w-md translate-x-0 translate-y-0 overflow-y-auto rounded-3xl border-0 p-0">
+          <DialogTitle className="sr-only">{th ? 'การลาของฉัน' : 'My leave'}</DialogTitle>
+          <EmployeeCancellations userId={userId} onChanged={refreshQuota} embedded />
+        </DialogContent>
+      </Dialog>
 
       <HolidaysModal open={showHolidaysModal} onOpenChange={setShowHolidaysModal} />
     </div>
