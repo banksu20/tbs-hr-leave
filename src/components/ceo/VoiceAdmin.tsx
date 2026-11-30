@@ -65,7 +65,7 @@ export default function VoiceAdmin(){
     <div className="flex flex-wrap items-center gap-2">
      {g.topic?<span className="inline-flex items-center gap-1 text-base font-extrabold text-slate-900"><Tag className="h-4 w-4 text-indigo-500"/>{g.topic}</span>:<span className="text-xs font-bold text-amber-700">{dt('No topic yet')}</span>}
      <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${chip[g.status]}`}>{dt(label[g.status])}</span>
-     {g.topic&&<span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-600">{dt('{0} people',[g.people])}</span>}
+     {g.topic&&<span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-600">{g.people===1?dt('1 person'):dt('{0} people',[g.people])}</span>}
      <span className="ml-auto flex items-center gap-1">
       {g.topic&&<span className="mr-1 flex items-center gap-0.5" role="group" aria-label={dt('How serious')}>{[1,2,3].map(n=><button key={n} type="button" disabled={!!busy} aria-pressed={g.severity===n} title={dt('How serious')} onClick={()=>void act(`sev-${g.key}`,()=>setVoiceTopic(g.items.map(f=>f.id),g.topic!,g.severity===n?null:n))} className={`h-7 w-7 rounded-lg text-xs font-extrabold ${g.severity&&n<=g.severity?'bg-rose-500 text-white':'bg-slate-100 text-slate-400'}`}>{n}</button>)}</span>}
       <button type="button" onClick={()=>setDraft({ids:g.items.map(f=>f.id),title:g.topic??g.items[0].name,status:g.status==='new'?'received':g.status,reply:g.items.find(f=>f.reply)?.reply??''})} className="inline-flex items-center gap-1 rounded-full bg-indigo-600 px-3 py-1.5 text-xs font-bold text-white"><Reply className="h-3.5 w-3.5"/>{g.items.length>1?dt('Reply to {0}',[g.people]):dt('Reply')}</button>

@@ -971,6 +971,7 @@ export const dashboardThai: Record<string, string> = {
  "was {0}": "เดิม {0}",
  "{0} answers": "{0} คำตอบ",
  "{0} people": "{0} คน",
+ "1 person": "1 คน",
  "Received": "รับเรื่องแล้ว",
  "In progress": "กำลังดำเนินการ",
  "Done": "เสร็จแล้ว",
