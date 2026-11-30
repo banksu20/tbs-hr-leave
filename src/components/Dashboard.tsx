@@ -272,26 +272,39 @@ const Dashboard = ({ employeePreview = false, profile, registration }: { employe
           </DialogContent>
         </Dialog>
 
-        <nav className="overflow-hidden rounded-3xl border border-slate-100 bg-white shadow-xs divide-y divide-slate-100">
-          {[
-            { key: 'holidays', Icon: CalendarDays, icon: 'bg-emerald-50 text-emerald-600', title: t('company_holidays'), sub: holidayLine, subTone: 'text-emerald-600', onClick: () => setShowHolidaysModal(true) },
-            { key: 'team', Icon: Users, icon: 'bg-indigo-50 text-indigo-600', title: t('team_calendar'), sub: teamLine, subTone: 'text-indigo-600', onClick: () => setShowTeamCalendar(true) },
-            { key: 'sops', Icon: FileCheck2, icon: sopPending ? 'bg-amber-100 text-amber-700' : 'bg-cyan-50 text-cyan-600', title: th ? 'ระเบียบบริษัท' : 'Company SOPs', sub: sopPending ? (th ? `รออ่านและกดยอมรับ ${sopPending} เรื่อง` : `${sopPending} to read and accept`) : (th ? 'วัฒนธรรม วิธีทำงาน และกติกาข้อมูล' : 'Culture, how we work and data rules'), subTone: sopPending ? 'text-amber-700 font-semibold' : 'text-slate-500', badge: sopPending ? <span className="grid h-5 min-w-5 place-items-center rounded-full bg-amber-500 px-1.5 text-[11px] font-bold text-white">{sopPending}</span> : null, onClick: () => navigate('/sops') },
-            ...(attendance ? [{ key: 'clock', Icon: Clock3, icon: attendance.open ? 'bg-emerald-500 text-white' : 'bg-emerald-50 text-emerald-600', title: th ? 'ลงเวลาทำงาน' : 'Clock in', sub: attendance.open ? (th ? `ทำงานตั้งแต่ ${clock(attendance.open)}` : `Working since ${clock(attendance.open)}`) : attendance.workToday ? (th ? 'กดลงเวลาเข้าและออก ดูชั่วโมงของฉัน' : 'Clock in and out, see my hours') : (th ? 'วันนี้เข้าออฟฟิศ ไม่ต้องลงเวลา' : 'Office day today, no clock-in needed'), subTone: attendance.open ? 'text-emerald-700 font-semibold' : 'text-slate-500', badge: attendance.open ? <span className="relative flex h-2.5 w-2.5"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" /><span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500" /></span> : null, onClick: () => navigate('/attendance') }] : []),
-            ...(voice ? [{ key: 'voice', Icon: MessageCircleHeart, icon: 'bg-linear-to-br/srgb from-violet-500 to-indigo-600 text-white', title: th ? 'เสียงของคุณ' : 'Your voice', sub: voice.replies ? (th ? `HR ตอบกลับ ${voice.replies} เรื่อง` : `${voice.replies} new HR repl${voice.replies > 1 ? 'ies' : 'y'}`) : voice.surveys ? (th ? `แบบสอบถาม ${voice.surveys} ชุด` : `${voice.surveys} survey${voice.surveys > 1 ? 's' : ''} to answer`) : (th ? 'ส่งความเห็นถึง HR' : 'Send feedback to HR'), subTone: voice.surveys || voice.replies ? 'text-indigo-700 font-semibold' : 'text-slate-500', badge: voice.surveys + voice.replies ? <span className="grid h-5 min-w-5 place-items-center rounded-full bg-indigo-600 px-1.5 text-[11px] font-bold text-white">{voice.surveys + voice.replies}</span> : null, onClick: () => navigate('/voice') }] : []),
-            ...(travel?.configured ? [{ key: 'travel', Icon: Car, icon: 'bg-linear-to-br/srgb from-sky-500 to-indigo-600 text-white', title: th ? 'เบิกค่าเดินทาง' : 'Travel claims', sub: travel.open ? `${th ? 'กำลังเดินทาง' : 'Trip in progress'}${travel.client ? ` · ${travel.client}` : ''}` : travel.paper ? (th ? `ส่งใบเสร็จตัวจริงให้บัญชี ${travel.paper} ใบ` : `${travel.paper} paper receipt${travel.paper > 1 ? 's' : ''} to hand in`) : travel.trips ? (th ? `เดือนนี้ ฿${money(travel.total)} · ${travel.trips} ทริป` : `฿${money(travel.total)} this month · ${travel.trips} trip${travel.trips > 1 ? 's' : ''}`) : (th ? 'ไปพบลูกค้า บันทึกระยะทางและใบเสร็จ' : 'Client visits, distance and receipts'), subTone: travel.open ? 'text-sky-700 font-semibold' : travel.paper ? 'text-amber-700 font-semibold' : 'text-slate-500', badge: travel.open ? <span className="rounded-full bg-sky-600 px-2 py-0.5 text-[10px] font-bold text-white">{th ? 'เปิด' : 'Open'}</span> : travel.paper ? <span className="grid h-5 min-w-5 place-items-center rounded-full bg-amber-500 px-1.5 text-[11px] font-bold text-white">{travel.paper}</span> : null, onClick: () => navigate('/travel') }] : []),
-          ].map(({ key, Icon, icon, title, sub, subTone, badge, onClick }: { key: string; Icon: ComponentType<{ className?: string }>; icon: string; title: string; sub: string; subTone: string; badge?: ReactNode; onClick: () => void }) => (
-            <button key={key} type="button" onClick={onClick} className="flex w-full items-center gap-3 px-3.5 py-3 text-left transition active:bg-slate-50">
-              <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${icon}`}><Icon className="h-[18px] w-[18px]" /></span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-bold text-slate-800 leading-tight">{title}</span>
-                <span className={`mt-0.5 block truncate text-[11px] leading-tight ${subTone}`}>{sub}</span>
-              </span>
-              {badge}
-              <ChevronRight className="h-4 w-4 shrink-0 text-slate-300" />
-            </button>
-          ))}
-        </nav>
+        {(() => {
+          const holidayDays = nextHoliday ? dayDiff(now.date, nextHoliday.date) : null;
+          const holidayDate = nextHoliday ? new Date(nextHoliday.date + 'T12:00:00+07:00').toLocaleDateString(th ? 'th-TH' : 'en-GB', { day: 'numeric', month: 'short', timeZone: 'Asia/Bangkok' }) : '';
+          const holidayName = nextHoliday ? (th ? nextHoliday.localName || nextHoliday.name : nextHoliday.name) : '';
+          const cards: { key: string; Icon: ComponentType<{ className?: string }>; title: string; big: string; unit: string; sub: string; theme: string; chip: string; mark: string; solid?: boolean; badge?: number; live?: boolean; onClick: () => void }[] = [
+            { key: 'holidays', Icon: CalendarDays, title: th ? 'วันหยุดบริษัท' : 'Holidays', big: holidayDays === null ? '—' : holidayDays === 0 ? (th ? 'วันนี้' : 'Today') : String(holidayDays), unit: holidayDays ? (th ? 'วัน' : holidayDays === 1 ? 'day to go' : 'days to go') : '', sub: nextHoliday ? `${holidayDate} · ${holidayName}` : holidayLine, theme: 'bg-linear-to-br/srgb from-emerald-50 via-white to-teal-50 ring-emerald-100', chip: 'bg-emerald-500 text-white shadow-emerald-500/30', mark: 'text-emerald-500', onClick: () => setShowHolidaysModal(true) },
+            { key: 'team', Icon: Users, title: th ? 'ปฏิทินทีม' : 'Team', big: offToday === null ? '—' : String(offToday), unit: th ? 'คนลาวันนี้' : 'off today', sub: offToday === 0 ? (th ? 'ทุกคนมาทำงาน' : 'Everyone’s in') : displayDeptName || (th ? 'ทีมของคุณ' : 'Your team'), theme: 'bg-linear-to-br/srgb from-indigo-50 via-white to-violet-50 ring-indigo-100', chip: 'bg-indigo-500 text-white shadow-indigo-500/30', mark: 'text-indigo-500', onClick: () => setShowTeamCalendar(true) },
+            { key: 'sops', Icon: FileCheck2, title: th ? 'ระเบียบบริษัท' : 'SOPs', big: sopPending ? String(sopPending) : '✓', unit: sopPending ? (th ? 'รอยอมรับ' : 'to accept') : (th ? 'อ่านครบแล้ว' : 'all read'), sub: th ? 'วิธีทำงานและกติกา' : 'How we work', theme: sopPending ? 'bg-linear-to-br/srgb from-amber-50 via-white to-orange-50 ring-amber-200' : 'bg-linear-to-br/srgb from-cyan-50 via-white to-sky-50 ring-cyan-100', chip: sopPending ? 'bg-amber-500 text-white shadow-amber-500/30' : 'bg-cyan-500 text-white shadow-cyan-500/30', mark: sopPending ? 'text-amber-500' : 'text-cyan-500', onClick: () => navigate('/sops') },
+            ...(attendance ? [{ key: 'clock', Icon: Clock3, title: th ? 'ลงเวลาทำงาน' : 'Clock in', big: attendance.open ? clock(attendance.open) : '--:--', unit: attendance.open ? (th ? 'เข้างาน' : 'in') : '', sub: attendance.open ? (th ? 'กำลังทำงาน' : 'Working now') : attendance.workToday ? (th ? 'แตะเพื่อลงเวลาเข้า' : 'Tap to clock in') : (th ? 'วันเข้าออฟฟิศ' : 'Office day'), theme: 'bg-linear-to-br/srgb from-emerald-500 to-teal-600 ring-emerald-600', chip: 'bg-white/20 text-white', mark: 'text-white', solid: true, live: !!attendance.open, onClick: () => navigate('/attendance') }] : []),
+            ...(voice ? [{ key: 'voice', Icon: MessageCircleHeart, title: th ? 'เสียงของคุณ' : 'Your voice', big: String(voice.replies || voice.surveys || 0), unit: voice.replies ? (th ? 'คำตอบใหม่' : voice.replies > 1 ? 'new replies' : 'new reply') : voice.surveys ? (th ? 'แบบสอบถาม' : voice.surveys > 1 ? 'surveys' : 'survey') : (th ? 'เรื่องใหม่' : 'new'), sub: th ? 'ส่งความเห็นถึง HR' : 'Talk to HR', theme: 'bg-linear-to-br/srgb from-violet-500 to-fuchsia-500 ring-violet-600', chip: 'bg-white/20 text-white', mark: 'text-white', solid: true, onClick: () => navigate('/voice') }] : []),
+            ...(travel?.configured ? [{ key: 'travel', Icon: Car, title: th ? 'ค่าเดินทาง' : 'Travel', big: travel.paper ? String(travel.paper) : `฿${money(travel.total)}`, unit: travel.paper ? (th ? 'ใบเสร็จรอส่ง' : 'receipts due') : (th ? 'เดือนนี้' : 'this month'), sub: travel.open ? `${th ? 'กำลังเดินทาง' : 'On a trip'}${travel.client ? ` · ${travel.client}` : ''}` : (th ? 'ไปพบลูกค้า' : 'Client visits'), theme: 'bg-linear-to-br/srgb from-sky-500 to-indigo-600 ring-sky-600', chip: 'bg-white/20 text-white', mark: 'text-white', solid: true, live: travel.open, onClick: () => navigate('/travel') }] : []),
+          ];
+          return (
+            <nav className="grid grid-cols-2 gap-3">
+              {cards.map((c, i) => (
+                <button key={c.key} type="button" onClick={c.onClick} className={`relative flex min-h-[132px] flex-col overflow-hidden rounded-3xl p-4 text-left shadow-sm ring-1 transition active:scale-[0.97] ${c.theme} ${cards.length % 2 && i === cards.length - 1 ? 'col-span-2' : ''}`}>
+                  <c.Icon className={`pointer-events-none absolute -right-4 -bottom-4 h-24 w-24 opacity-[0.12] ${c.mark}`} />
+                  <span className="flex items-center justify-between">
+                    <span className={`grid h-9 w-9 place-items-center rounded-xl shadow-md ${c.chip}`}><c.Icon className="h-[18px] w-[18px]" /></span>
+                    {c.live ? <span className="relative flex h-2.5 w-2.5"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white opacity-75" /><span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-white" /></span>
+                      : !!c.badge && <span className={`grid h-6 min-w-6 place-items-center rounded-full px-1.5 text-xs font-bold ${c.solid ? 'bg-white text-violet-700' : 'bg-rose-500 text-white'}`}>{c.badge}</span>}
+                  </span>
+                  <span className="mt-auto pt-3 flex items-baseline gap-1">
+                    <span className={`text-[28px] leading-none font-extrabold tracking-tight ${c.solid ? 'text-white' : 'text-slate-900'}`}>{c.big}</span>
+                    {c.unit && <span className={`text-[11px] font-semibold ${c.solid ? 'text-white/80' : 'text-slate-500'}`}>{c.unit}</span>}
+                  </span>
+                  <span className={`mt-1.5 block text-[13px] font-bold leading-tight ${c.solid ? 'text-white' : 'text-slate-800'}`}>{c.title}</span>
+                  <span className={`block truncate text-[11px] leading-tight ${c.solid ? 'text-white/75' : 'text-slate-500'}`}>{c.sub}</span>
+                </button>
+              ))}
+            </nav>
+          );
+        })()}
 
         {isCeo && (
           <button type="button" onClick={() => navigate("/ceo")} className="flex w-full items-center gap-3 rounded-2xl bg-slate-900 p-4 text-left shadow-xs transition active:scale-[0.98]">
