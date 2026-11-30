@@ -7,7 +7,7 @@ const db=new PGlite();
 await db.exec(`CREATE TABLE tbs_employees(user_id text PRIMARY KEY,tbs_id int,first_name text,last_name text,nickname text,department text,status text,start_date date);
 CREATE TABLE leave_quotas(user_id text,year int,annual_total numeric,sick_total numeric,personal_total numeric,carried_over numeric,note text,updated_at timestamptz,UNIQUE(user_id,year));
 CREATE TABLE leave_requests(id serial PRIMARY KEY,user_id text,user_name text,department text,leave_type text,leave_days numeric,start_date date,end_date date,selected_dates text,reason text,status text,source text);`);
-for(const file of ['001_request_safety.sql','002_history_and_conflicts.sql','003_year_rollover.sql','004_line_decisions.sql','005_sync_outbox.sql','006_employee_submission.sql','007_sheet_employee_links.sql','008_quota_safety.sql','009_linked_employee_accounts.sql','011_employee_cancellation.sql','012_line_cancellation.sql','013_leave_result_flex.sql','014_cancellation_result_cards.sql','015_delivery_reliability.sql'])await db.exec(readFileSync('n8n/sql/'+file,'utf8'));
+for(const file of ['001_request_safety.sql','002_history_and_conflicts.sql','003_year_rollover.sql','004_line_decisions.sql','005_sync_outbox.sql','006_employee_submission.sql','007_sheet_employee_links.sql','008_quota_safety.sql','009_linked_employee_accounts.sql','011_employee_cancellation.sql','012_line_cancellation.sql','013_leave_result_flex.sql','014_cancellation_result_cards.sql','015_delivery_reliability.sql','097_cancel_any_upcoming_leave.sql'])await db.exec(readFileSync('n8n/sql/'+file,'utf8'));
 await db.exec(`INSERT INTO tbs_employees VALUES('primary',30,'Test','Employee','Test','IT','active',NULL),('alias',33,'Test','Alias','Alias','IT','inactive',NULL),('other',1,'Other','Employee','Other','IT','active',NULL);
 INSERT INTO tbs_employee_accounts(account_user_id,employee_user_id) VALUES('alias','primary');`);
 const call=async(operation,payload)=>(await db.query('SELECT tbs_cancellation($1,$2::jsonb) r',[operation,JSON.stringify(payload)])).rows[0].r;
@@ -95,16 +95,16 @@ test('employee API ignores forged identity and action; failed authentication can
  assert.equal(res.code,200);assert.equal(seen[0].operation,'request');assert.equal(seen[0].payload.accountId,'verified-account');assert.equal(seen[0].payload.action,undefined);
  authFails=true;await handler({method:'GET',query:{},headers:{}},res);assert.equal(res.code,401);assert.equal(seen.length,1);
 });
-test('history sorts by leave date, includes rejected history, and only latest entry accepts cancellation',async()=>{
+test('history sorts by leave date, includes rejected history, and any upcoming entry accepts cancellation',async()=>{
  const latest=await create(10,'Approved',2,'2099-12-01,2099-12-02');
  const older=await create(99,'Pending',2,'2099-01-01,2099-01-02');
  const past=await create(100,'Rejected',2,'2025-01-01,2025-01-02');
  const history=await call('employee-list',{accountId:'primary'});
  assert.deepEqual(history.requests.map(r=>r.id),[10,99,100]);
  assert.equal(history.requests[2].status,'Rejected');
- assert.equal((await request(older,['2099-01-01'])).statusCode,409);
+ assert.equal((await request(older,['2099-01-01'])).ok,true);
  assert.equal((await request(latest,['2099-12-01'])).status,'Pending');
- assert.deepEqual(await snapshot(99),older);assert.deepEqual(await snapshot(100),past);
+ assert.notDeepEqual(await snapshot(99),older);assert.deepEqual(await snapshot(100),past);
 });
 
 test('leave decisions queue one Flex result, retain linked recipient and avoid duplicate notifications',async()=>{

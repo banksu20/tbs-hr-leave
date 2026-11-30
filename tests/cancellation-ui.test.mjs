@@ -16,19 +16,19 @@ test('CEO retries by rechecking the saved state without automatically repeating 
  await act(async()=>button('Refresh status and retry').props.onClick());assert.equal(posts,1);assert.equal(gets,2);assert.equal(button('Confirm cancellation').props.disabled,false);
  }finally{view?.unmount();global.fetch=oldFetch;global.window=oldWindow;}
 });
-test('employee history keeps newest date on top while offering cancellation on latest eligible entry',async()=>{
+test('employee history keeps newest date on top and shows every cancellable upcoming leave',async()=>{
  const oldFetch=global.fetch;let view;
  global.fetch=async()=>new Response(JSON.stringify({requests:[{id:2,status:'Rejected',type:' Vacation ',days:1,dates:['2099-12-02'],cancellation:null},{id:1,status:'Approved',type:'annual',days:1,dates:['2099-12-01'],cancellation:null},{id:3,status:'Approved',type:'annual',days:1,dates:['2020-01-01'],cancellation:null}]}));
  const Component=loadTS(stubs)('src/components/EmployeeCancellations.tsx').default;
  try{
  await act(async()=>{view=renderer.create(React.createElement(Component,{userId:'test',onChanged(){}}));});
- assert.equal(view.root.findAllByType('article').length,1);
+ assert.equal(view.root.findAllByType('article').length,2);
+ assert.equal(view.root.findAllByType('article')[1].findAllByType('button').length,1);
  assert.match(JSON.stringify(view.toJSON()),/Annual Leave/);
- assert.doesNotMatch(JSON.stringify(view.toJSON()),/Vacation/);
- await act(async()=>view.root.findAllByType('button').find(b=>b.props.children==='Show more').props.onClick());
+  await act(async()=>view.root.findAllByType('button').find(b=>b.props.children==='Show more').props.onClick());
  const articles=view.root.findAllByType('article');assert.equal(articles.length,3);assert.equal(articles[0].findAllByType('button').length,0);assert.equal(articles[1].findAllByType('button').length,1);assert.equal(articles[2].findAllByType('button').length,0);
  await act(async()=>view.root.findAllByType('button').find(b=>b.props.children==='Show less').props.onClick());
- assert.equal(view.root.findAllByType('article').length,1);
+ assert.equal(view.root.findAllByType('article').length,2);
  }finally{view?.unmount();global.fetch=oldFetch;}
 });
 
