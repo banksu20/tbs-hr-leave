@@ -1,7 +1,7 @@
 import OverQuotaNotice from './OverQuotaNotice';
 import {employeeData} from "@/lib/employeeData";
 import EmployeeCancellations from "./EmployeeCancellations";
-import { useState, useEffect, type ComponentType } from "react";
+import { useState, useEffect, type ComponentType, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import liff from "@line/liff";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -17,7 +17,7 @@ import { useLanguage } from "@/hooks/useLanguage";
 import TeamCalendar from "./TeamCalendar";
 import { loadTeamMonth, savedTeamMonth, teamDepartments } from "@/lib/teamCalendar";
 import { loadCompanyHolidays, savedCompanyHolidays, type CompanyHoliday } from "@/lib/companyHolidays";
-import { Dialog, DialogContent, DialogTrigger, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 
 const LIFF_ID = "2008617589-89gR1Y3Y";
 
@@ -261,80 +261,37 @@ const Dashboard = ({ employeePreview = false, profile, registration }: { employe
           )}
         </section>
 
-        <div className="grid grid-cols-2 gap-3">
-          <button type="button" onClick={() => setShowHolidaysModal(true)} className="flex flex-col rounded-2xl border border-slate-100 bg-white p-4 text-left shadow-xs transition active:scale-[0.98] hover:border-emerald-200 hover:shadow-sm">
-            <span className="mb-3 grid h-10 w-10 place-items-center rounded-xl bg-emerald-50 text-emerald-600"><CalendarDays className="h-5 w-5" /></span>
-            <span className="text-sm font-bold text-slate-800 leading-snug">{t('company_holidays')}</span>
-            <span className="mt-0.5 text-[11px] font-medium text-emerald-600 leading-snug">{holidayLine}</span>
-          </button>
+        <Dialog open={showTeamCalendar} onOpenChange={setShowTeamCalendar}>
+          <DialogContent className="w-[90%] max-w-md rounded-2xl p-0 border-0 overflow-hidden bg-transparent shadow-none">
+            <DialogTitle className="sr-only">{t('team_calendar')}</DialogTitle>
+            {userDept ? (
+              <TeamCalendar department={userDept} userId={userId ?? undefined} />
+            ) : (
+              <div className="p-8 bg-white rounded-2xl text-center"><Skeleton className="w-full h-64" /></div>
+            )}
+          </DialogContent>
+        </Dialog>
 
-          <Dialog open={showTeamCalendar} onOpenChange={setShowTeamCalendar}>
-            <DialogTrigger asChild>
-              <button type="button" className="flex flex-col rounded-2xl border border-slate-100 bg-white p-4 text-left shadow-xs transition active:scale-[0.98] hover:border-indigo-200 hover:shadow-sm">
-                <span className="mb-3 grid h-10 w-10 place-items-center rounded-xl bg-indigo-50 text-indigo-600"><Users className="h-5 w-5" /></span>
-                <span className="text-sm font-bold text-slate-800 leading-snug">{t('team_calendar')}</span>
-                <span className="mt-0.5 text-[11px] font-medium text-indigo-600 leading-snug">{teamLine}</span>
-              </button>
-            </DialogTrigger>
-            <DialogContent className="w-[90%] max-w-md rounded-2xl p-0 border-0 overflow-hidden bg-transparent shadow-none">
-              <DialogTitle className="sr-only">{t('team_calendar')}</DialogTitle>
-              {userDept ? (
-                <TeamCalendar department={userDept} userId={userId ?? undefined} />
-              ) : (
-                <div className="p-8 bg-white rounded-2xl text-center"><Skeleton className="w-full h-64" /></div>
-              )}
-            </DialogContent>
-          </Dialog>
-        </div>
-
-        <button type="button" onClick={() => navigate("/sops")} className={`flex w-full items-center gap-3 rounded-2xl border p-4 text-left shadow-xs transition active:scale-[0.98] ${sopPending ? 'border-amber-200 bg-amber-50' : 'border-slate-100 bg-white hover:border-cyan-200'}`}>
-          <span className={`grid h-10 w-10 place-items-center rounded-xl ${sopPending ? 'bg-amber-100 text-amber-700' : 'bg-cyan-50 text-cyan-600'}`}><FileCheck2 className="h-5 w-5" /></span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-sm font-bold text-slate-800">{th ? 'ระเบียบบริษัท' : 'Company SOPs'}</span>
-            <span className={`block text-[11px] font-medium ${sopPending ? 'text-amber-700' : 'text-slate-500'}`}>{sopPending ? (th ? `รออ่านและกดยอมรับ ${sopPending} เรื่อง` : `${sopPending} to read and accept`) : (th ? 'วัฒนธรรม วิธีทำงาน และกติกาข้อมูล' : 'Culture, how we work and data rules')}</span>
-          </span>
-          {!!sopPending && <span className="grid h-6 min-w-6 place-items-center rounded-full bg-amber-500 px-1.5 text-xs font-bold text-white">{sopPending}</span>}
-          <ChevronRight className="h-5 w-5 text-slate-400" />
-        </button>
-
-        {attendance && (
-          <button type="button" onClick={() => navigate("/attendance")} className={`flex w-full items-center gap-3 rounded-2xl border p-4 text-left shadow-xs transition active:scale-[0.98] ${attendance.open ? 'border-emerald-200 bg-emerald-50' : 'border-slate-100 bg-white hover:border-emerald-200'}`}>
-            <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${attendance.open ? 'bg-emerald-500 text-white' : 'bg-emerald-50 text-emerald-600'}`}><Clock3 className="h-5 w-5" /></span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm font-bold text-slate-800">{th ? 'ลงเวลาทำงาน' : 'Clock in'}</span>
-              <span className={`block text-[11px] font-medium ${attendance.open ? 'text-emerald-700' : 'text-slate-500'}`}>{attendance.open ? (th ? `ทำงานตั้งแต่ ${clock(attendance.open)}` : `Working since ${clock(attendance.open)}`) : attendance.workToday ? (th ? 'กดลงเวลาเข้าและออก ดูชั่วโมงของฉัน' : 'Clock in and out, see my hours') : (th ? 'วันนี้เข้าออฟฟิศ ไม่ต้องลงเวลา' : 'Office day today, no clock-in needed')}</span>
-            </span>
-            <ChevronRight className="h-5 w-5 shrink-0 text-slate-400" />
-          </button>
-        )}
-
-        {voice && (
-          <button type="button" onClick={() => navigate("/voice")} className={`flex w-full items-center gap-3 rounded-2xl border p-4 text-left shadow-xs transition active:scale-[0.98] ${voice.surveys || voice.replies ? 'border-indigo-200 bg-indigo-50' : 'border-slate-100 bg-white hover:border-indigo-200'}`}>
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-linear-to-br/srgb from-violet-500 to-indigo-600 text-white"><MessageCircleHeart className="h-5 w-5" /></span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm font-bold text-slate-800">{th ? 'เสียงของคุณ' : 'Your voice'}</span>
-              <span className={`block text-[11px] font-medium ${voice.surveys || voice.replies ? 'text-indigo-700' : 'text-slate-500'}`}>{voice.replies ? (th ? `HR ตอบกลับ ${voice.replies} เรื่อง` : `${voice.replies} new HR repl${voice.replies > 1 ? 'ies' : 'y'}`) : voice.surveys ? (th ? `แบบสอบถาม ${voice.surveys} ชุด` : `${voice.surveys} survey${voice.surveys > 1 ? 's' : ''} to answer`) : (th ? 'ส่งความเห็นถึง HR' : 'Send feedback to HR')}</span>
-            </span>
-            {!!(voice.surveys + voice.replies) && <span className="grid h-6 min-w-6 place-items-center rounded-full bg-indigo-600 px-1.5 text-xs font-bold text-white">{voice.surveys + voice.replies}</span>}
-            <ChevronRight className="h-5 w-5 shrink-0 text-slate-400" />
-          </button>
-        )}
-
-        {travel?.configured && (
-          <button type="button" onClick={() => navigate("/travel")} className={`relative flex w-full items-center gap-3 overflow-hidden rounded-2xl border p-4 text-left shadow-xs transition active:scale-[0.98] ${travel.open ? 'border-sky-200 bg-linear-to-r/srgb from-sky-50 to-indigo-50' : travel.paper ? 'border-amber-200 bg-amber-50' : 'border-slate-100 bg-white hover:border-sky-200'}`}>
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-linear-to-br/srgb from-sky-500 to-indigo-600 text-white shadow-sm shadow-sky-600/20"><Car className="h-5 w-5" /></span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm font-bold text-slate-800">{th ? 'เบิกค่าเดินทาง' : 'Travel claims'}</span>
-              {travel.open
-                ? <span className="flex items-center gap-1.5 truncate text-[11px] font-semibold text-sky-700"><span className="relative flex h-2 w-2 shrink-0"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-sky-400 opacity-75" /><span className="relative inline-flex h-2 w-2 rounded-full bg-sky-500" /></span><span className="truncate">{th ? 'กำลังเดินทาง' : 'Trip in progress'}{travel.client ? ` · ${travel.client}` : ''}</span></span>
-                : travel.paper
-                  ? <span className="block text-[11px] font-semibold text-amber-700">{th ? `ส่งใบเสร็จตัวจริงให้บัญชี ${travel.paper} ใบ` : `${travel.paper} paper receipt${travel.paper > 1 ? 's' : ''} to hand in`}</span>
-                  : <span className="block text-[11px] font-medium text-slate-500">{travel.trips ? (th ? `เดือนนี้ ฿${money(travel.total)} · ${travel.trips} ทริป` : `฿${money(travel.total)} this month · ${travel.trips} trip${travel.trips > 1 ? 's' : ''}`) : (th ? 'ไปพบลูกค้า บันทึกระยะทางและใบเสร็จ' : 'Client visits, distance and receipts')}</span>}
-            </span>
-            {travel.open ? <span className="rounded-full bg-sky-600 px-2.5 py-1 text-[11px] font-bold text-white">{th ? 'เปิด' : 'Open'}</span> : !!travel.paper && <span className="grid h-6 min-w-6 place-items-center rounded-full bg-amber-500 px-1.5 text-xs font-bold text-white">{travel.paper}</span>}
-            <ChevronRight className="h-5 w-5 shrink-0 text-slate-400" />
-          </button>
-        )}
+        <nav className="overflow-hidden rounded-3xl border border-slate-100 bg-white shadow-xs divide-y divide-slate-100">
+          {[
+            { key: 'holidays', Icon: CalendarDays, icon: 'bg-emerald-50 text-emerald-600', title: t('company_holidays'), sub: holidayLine, subTone: 'text-emerald-600', onClick: () => setShowHolidaysModal(true) },
+            { key: 'team', Icon: Users, icon: 'bg-indigo-50 text-indigo-600', title: t('team_calendar'), sub: teamLine, subTone: 'text-indigo-600', onClick: () => setShowTeamCalendar(true) },
+            { key: 'sops', Icon: FileCheck2, icon: sopPending ? 'bg-amber-100 text-amber-700' : 'bg-cyan-50 text-cyan-600', title: th ? 'ระเบียบบริษัท' : 'Company SOPs', sub: sopPending ? (th ? `รออ่านและกดยอมรับ ${sopPending} เรื่อง` : `${sopPending} to read and accept`) : (th ? 'วัฒนธรรม วิธีทำงาน และกติกาข้อมูล' : 'Culture, how we work and data rules'), subTone: sopPending ? 'text-amber-700 font-semibold' : 'text-slate-500', badge: sopPending ? <span className="grid h-5 min-w-5 place-items-center rounded-full bg-amber-500 px-1.5 text-[11px] font-bold text-white">{sopPending}</span> : null, onClick: () => navigate('/sops') },
+            ...(attendance ? [{ key: 'clock', Icon: Clock3, icon: attendance.open ? 'bg-emerald-500 text-white' : 'bg-emerald-50 text-emerald-600', title: th ? 'ลงเวลาทำงาน' : 'Clock in', sub: attendance.open ? (th ? `ทำงานตั้งแต่ ${clock(attendance.open)}` : `Working since ${clock(attendance.open)}`) : attendance.workToday ? (th ? 'กดลงเวลาเข้าและออก ดูชั่วโมงของฉัน' : 'Clock in and out, see my hours') : (th ? 'วันนี้เข้าออฟฟิศ ไม่ต้องลงเวลา' : 'Office day today, no clock-in needed'), subTone: attendance.open ? 'text-emerald-700 font-semibold' : 'text-slate-500', badge: attendance.open ? <span className="relative flex h-2.5 w-2.5"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" /><span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500" /></span> : null, onClick: () => navigate('/attendance') }] : []),
+            ...(voice ? [{ key: 'voice', Icon: MessageCircleHeart, icon: 'bg-linear-to-br/srgb from-violet-500 to-indigo-600 text-white', title: th ? 'เสียงของคุณ' : 'Your voice', sub: voice.replies ? (th ? `HR ตอบกลับ ${voice.replies} เรื่อง` : `${voice.replies} new HR repl${voice.replies > 1 ? 'ies' : 'y'}`) : voice.surveys ? (th ? `แบบสอบถาม ${voice.surveys} ชุด` : `${voice.surveys} survey${voice.surveys > 1 ? 's' : ''} to answer`) : (th ? 'ส่งความเห็นถึง HR' : 'Send feedback to HR'), subTone: voice.surveys || voice.replies ? 'text-indigo-700 font-semibold' : 'text-slate-500', badge: voice.surveys + voice.replies ? <span className="grid h-5 min-w-5 place-items-center rounded-full bg-indigo-600 px-1.5 text-[11px] font-bold text-white">{voice.surveys + voice.replies}</span> : null, onClick: () => navigate('/voice') }] : []),
+            ...(travel?.configured ? [{ key: 'travel', Icon: Car, icon: 'bg-linear-to-br/srgb from-sky-500 to-indigo-600 text-white', title: th ? 'เบิกค่าเดินทาง' : 'Travel claims', sub: travel.open ? `${th ? 'กำลังเดินทาง' : 'Trip in progress'}${travel.client ? ` · ${travel.client}` : ''}` : travel.paper ? (th ? `ส่งใบเสร็จตัวจริงให้บัญชี ${travel.paper} ใบ` : `${travel.paper} paper receipt${travel.paper > 1 ? 's' : ''} to hand in`) : travel.trips ? (th ? `เดือนนี้ ฿${money(travel.total)} · ${travel.trips} ทริป` : `฿${money(travel.total)} this month · ${travel.trips} trip${travel.trips > 1 ? 's' : ''}`) : (th ? 'ไปพบลูกค้า บันทึกระยะทางและใบเสร็จ' : 'Client visits, distance and receipts'), subTone: travel.open ? 'text-sky-700 font-semibold' : travel.paper ? 'text-amber-700 font-semibold' : 'text-slate-500', badge: travel.open ? <span className="rounded-full bg-sky-600 px-2 py-0.5 text-[10px] font-bold text-white">{th ? 'เปิด' : 'Open'}</span> : travel.paper ? <span className="grid h-5 min-w-5 place-items-center rounded-full bg-amber-500 px-1.5 text-[11px] font-bold text-white">{travel.paper}</span> : null, onClick: () => navigate('/travel') }] : []),
+          ].map(({ key, Icon, icon, title, sub, subTone, badge, onClick }: { key: string; Icon: ComponentType<{ className?: string }>; icon: string; title: string; sub: string; subTone: string; badge?: ReactNode; onClick: () => void }) => (
+            <button key={key} type="button" onClick={onClick} className="flex w-full items-center gap-3 px-3.5 py-3 text-left transition active:bg-slate-50">
+              <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${icon}`}><Icon className="h-[18px] w-[18px]" /></span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-bold text-slate-800 leading-tight">{title}</span>
+                <span className={`mt-0.5 block truncate text-[11px] leading-tight ${subTone}`}>{sub}</span>
+              </span>
+              {badge}
+              <ChevronRight className="h-4 w-4 shrink-0 text-slate-300" />
+            </button>
+          ))}
+        </nav>
 
         {isCeo && (
           <button type="button" onClick={() => navigate("/ceo")} className="flex w-full items-center gap-3 rounded-2xl bg-slate-900 p-4 text-left shadow-xs transition active:scale-[0.98]">
