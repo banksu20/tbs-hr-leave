@@ -1,5 +1,5 @@
 import {useCallback,useEffect,useMemo,useState} from 'react';
-import {AlertTriangle,Camera,CheckCircle2,ChevronDown,Clock3,Home,Loader2,MapPin,PencilLine,Power,Search,ShieldCheck,UserMinus,UserPlus,Users,X,XCircle} from 'lucide-react';
+import {AlertTriangle,Camera,CheckCircle2,ChevronDown,Clock3,Download,Home,Loader2,MapPin,PencilLine,Power,Search,ShieldCheck,UserMinus,UserPlus,Users,X,XCircle} from 'lucide-react';
 import {useDashboardText} from '@/hooks/useDashboardText';
 import {useLanguage} from '@/hooks/useLanguage';
 import {clock,dayLabel,hours,mapLink,weekdays,type AttendanceKind} from '@/lib/attendance';
@@ -9,6 +9,9 @@ type Edit={id:string;kind:AttendanceKind;days:number[]};
 type Photo={url:string;title:string};
 const field='mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-sm focus:border-emerald-400 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-emerald-200';
 const panel='rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-100';
+const iso=(d:Date)=>d.toISOString().slice(0,10);
+const ranges=(today:string):[string,string,string][]=>{const d=new Date(today+'T00:00:00Z'),mon=new Date(d.getTime()-((d.getUTCDay()+6)%7)*864e5),end=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),0));return [['Today',today,today],['This week',iso(mon),today],['This month',today.slice(0,8)+'01',today],['Last month',iso(end).slice(0,8)+'01',iso(end)]];};
+const cell=(v:string|number)=>{const t=String(v);return /[",\n]/.test(t)?`"${t.replace(/"/g,'""')}"`:t;};
 const initials=(name:string)=>name.replace(/\(.*\)/,'').trim().split(/\s+/).slice(0,2).map(w=>w[0]??'').join('').toUpperCase()||'?';
 const tones=['bg-emerald-100 text-emerald-800','bg-sky-100 text-sky-800','bg-violet-100 text-violet-800','bg-amber-100 text-amber-800','bg-rose-100 text-rose-800','bg-teal-100 text-teal-800'];
 const tone=(id:string)=>tones[[...id].reduce((a,c)=>a+c.charCodeAt(0),0)%tones.length];
@@ -19,7 +22,7 @@ function Thumb({src}:{src:string}){const [bad,setBad]=useState(false);return bad
 export default function AttendanceAdmin(){
  const dt=useDashboardText();
  const {language}=useLanguage();const th=language==='th';
- const [data,setData]=useState<AttendanceOverview|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(''),[from,setFrom]=useState(''),[to,setTo]=useState(''),[edit,setEdit]=useState<Edit|null>(null),[open,setOpen]=useState<string|null>(null),[photo,setPhoto]=useState<Photo|null>(null),[query,setQuery]=useState('');
+ const [data,setData]=useState<AttendanceOverview|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(''),[from,setFrom]=useState(''),[to,setTo]=useState(''),[edit,setEdit]=useState<Edit|null>(null),[open,setOpen]=useState<string|null>(null),[photo,setPhoto]=useState<Photo|null>(null),[query,setQuery]=useState(''),[mode,setMode]=useState<'people'|'all'>('people');
  const load=useCallback((f:string,t:string)=>loadAttendanceOverview(f,t).then(d=>{setData(d);setFrom(d.from);setTo(d.to);}).catch(e=>setError((e as Error).message)),[]);
  useEffect(()=>{void load('','');},[load]);
  useEffect(()=>{if(!photo&&!edit)return;const k=(e:KeyboardEvent)=>{if(e.key==='Escape'){setPhoto(null);setEdit(null);}};window.addEventListener('keydown',k);return()=>window.removeEventListener('keydown',k);},[photo,edit]);
@@ -34,6 +37,9 @@ export default function AttendanceAdmin(){
  const kindLabel=(p:AttendancePerson)=>p.kind==='wfh'?dt('Work from home · {0}',[weekdays(p.wfhDays,th)]):dt('Part-time');
  const kindChip=(p:AttendancePerson)=><span className={`inline-flex max-w-full items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${p.kind==='wfh'?'bg-violet-50 text-violet-700':'bg-sky-50 text-sky-700'}`}>{p.kind==='wfh'?<Home className="h-3 w-3 shrink-0"/>:<Clock3 className="h-3 w-3 shrink-0"/>}{kindLabel(p)}</span>;
  const saveEdit=async()=>{if(!edit)return;const e=edit;if(await act('save',()=>saveAttendancePerson(e.id,true,e.kind,e.kind==='wfh'?e.days:[])))setEdit(null);};
+ const recent=useMemo(()=>[...(data?.shifts??[])].sort((a,b)=>b.in.localeCompare(a.in)),[data]);
+ const pick=(f:string,t:string)=>{setFrom(f);setTo(t);void load(f,t);};
+ const download=()=>{if(!data)return;const head=[dt('Date'),dt('Name'),dt('Clock in'),dt('Clock out'),dt('Hours'),dt('Hours (decimal)'),dt('Overtime'),dt('Fixed by HR'),dt('Missed clock-out'),dt('Clock-in map'),dt('Clock-out map')];const rows=[...data.shifts].sort((a,b)=>a.in.localeCompare(b.in)).map(x=>[x.date,x.employee,clock(x.in),x.out?clock(x.out):'',hours(x.workedMin),(x.workedMin/60).toFixed(2),hours(x.overtimeMin),x.edited?dt('Yes'):'',x.missedOut?dt('Yes'):'',mapLink(x.inLat,x.inLng)??'',mapLink(x.outLat,x.outLng)??'']);const csv='\ufeff'+[head,...rows].map(r=>r.map(cell).join(',')).join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download=`clock-in_${data.from}_${data.to}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);};
  const pending=data?.fixes.filter(f=>f.status==='pending')??[];
  const thumb=(x:AdminShift,kind:'in'|'out')=>(kind==='in'?x.inPhoto:x.outPhoto)&&<button type="button" onClick={()=>setPhoto({url:attendancePhotoUrl(x.id,kind),title:`${x.employee} · ${dayLabel(x.date,th)} · ${kind==='in'?dt('Clock-in photo'):dt('Clock-out photo')}`})} aria-label={kind==='in'?dt('Clock-in photo'):dt('Clock-out photo')} className="relative grid h-9 w-9 shrink-0 overflow-hidden rounded-lg bg-slate-100 ring-1 ring-slate-200 transition hover:ring-2 hover:ring-emerald-400"><Thumb src={attendancePhotoUrl(x.id,kind)}/></button>;
  const pin=(lat:number|null|undefined,lng:number|null|undefined,label:string)=>{const m=mapLink(lat,lng);return m&&<a href={m} target="_blank" rel="noreferrer" aria-label={label} className="grid h-7 w-7 place-items-center rounded-lg text-emerald-700 hover:bg-emerald-50"><MapPin className="h-4 w-4"/></a>;};
@@ -98,15 +104,27 @@ export default function AttendanceAdmin(){
    </section>
   </div>
   <section className={panel}>
-   <div className="flex flex-wrap items-end justify-between gap-3">
+   <div className="flex flex-wrap items-center justify-between gap-3">
     <h2 className="text-lg font-bold text-slate-900">{dt('Hours worked')}</h2>
-    <div className="grid w-full grid-cols-2 items-end gap-2 sm:w-auto sm:grid-cols-[1fr_1fr_auto]">
-     <label className="min-w-0 text-xs font-semibold text-slate-600">{dt('From')}<input type="date" value={from} max={to} onChange={e=>setFrom(e.target.value)} className={field}/></label>
-     <label className="min-w-0 text-xs font-semibold text-slate-600">{dt('To')}<input type="date" value={to} min={from} max={data.today} onChange={e=>setTo(e.target.value)} className={field}/></label>
-     <button type="button" disabled={!!busy} onClick={()=>void load(from,to)} className="col-span-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50 sm:col-span-1">{dt('Show')}</button>
+    <div className="flex items-center gap-2">
+     <div className="flex rounded-xl bg-slate-100 p-1 text-xs font-bold">{(['people','all'] as const).map(m=><button key={m} type="button" aria-pressed={mode===m} onClick={()=>setMode(m)} className={`rounded-lg px-3 py-1.5 transition ${mode===m?'bg-white text-emerald-700 shadow-sm ring-1 ring-emerald-200':'text-slate-500'}`}>{m==='people'?dt('By person'):dt('All clock-ins')}</button>)}</div>
+     <button type="button" disabled={!data.shifts.length} onClick={download} className="flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-40"><Download className="h-3.5 w-3.5"/><span className="hidden sm:inline">{dt('Download for Excel')}</span><span className="sm:hidden">{dt('Excel')}</span></button>
     </div>
    </div>
-   {totals.length===0&&<p className="mt-3 text-sm text-slate-500">{dt('Nothing to show yet.')}</p>}
+   <div className="mt-3 flex flex-wrap gap-1.5">{ranges(data.today).map(([k,f,t])=><button key={k} type="button" disabled={!!busy} onClick={()=>pick(f,t)} className={`rounded-full px-3 py-1.5 text-xs font-bold ring-1 transition disabled:opacity-50 ${from===f&&to===t?'bg-emerald-600 text-white ring-emerald-600':'bg-white text-slate-600 ring-slate-200 hover:ring-slate-300'}`}>{dt(k)}</button>)}</div>
+   <div className="mt-3 grid grid-cols-2 items-end gap-2 sm:grid-cols-[1fr_1fr_auto] md:max-w-lg">
+    <label className="min-w-0 text-xs font-semibold text-slate-600">{dt('From')}<input type="date" value={from} max={to} onChange={e=>setFrom(e.target.value)} className={field}/></label>
+    <label className="min-w-0 text-xs font-semibold text-slate-600">{dt('To')}<input type="date" value={to} min={from} max={data.today} onChange={e=>setTo(e.target.value)} className={field}/></label>
+    <button type="button" disabled={!!busy} onClick={()=>void load(from,to)} className="col-span-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50 sm:col-span-1">{dt('Show')}</button>
+   </div>
+   {mode==='all'&&<>{recent.length===0&&<p className="mt-3 text-sm text-slate-500">{dt('Nothing to show yet.')}</p>}<ul className="mt-4 divide-y divide-slate-100 rounded-2xl ring-1 ring-slate-100">{recent.map(x=><li key={x.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-3.5 py-3 text-sm">
+    <span className="flex min-w-0 flex-1 basis-48 items-center gap-2.5"><Avatar id={x.userId} name={x.employee} size="h-8 w-8 text-xs"/><span className="min-w-0"><span className="block truncate font-bold text-slate-900">{x.employee}</span><span className="block text-xs text-slate-500">{dayLabel(x.date,th)}{x.edited&&<span className="ml-1.5 rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">{dt('fixed')}</span>}</span></span></span>
+    <span className="flex w-full items-center gap-2 sm:w-auto sm:gap-4"><span className="flex items-center gap-1.5">{thumb(x,'in')}<span className="tabular-nums font-semibold text-slate-900">{clock(x.in)}</span><span className="hidden sm:contents">{pin(x.inLat,x.inLng,dt('Clock-in location'))}</span></span>
+    <span className="text-slate-300">→</span>
+    <span className="flex items-center gap-1.5">{x.missedOut?<span className="font-semibold text-rose-600">{dt('Missing')}</span>:x.out?<>{thumb(x,'out')}<span className="tabular-nums font-semibold text-slate-900">{clock(x.out)}</span><span className="hidden sm:contents">{pin(x.outLat,x.outLng,dt('Clock-out location'))}</span></>:<span className="font-semibold text-emerald-700">{dt('Working')}</span>}</span>
+    <span className="ml-auto flex flex-col items-end tabular-nums sm:flex-row sm:items-center"><span className="font-extrabold text-slate-900">{hours(x.workedMin)}</span>{x.overtimeMin>0&&<span className="rounded sm:ml-1.5 bg-amber-50 px-1.5 py-0.5 text-xs font-semibold text-amber-700">+{hours(x.overtimeMin)}</span>}</span></span>
+   </li>)}</ul></>}
+   {mode==='people'&&<>   {totals.length===0&&<p className="mt-3 text-sm text-slate-500">{dt('Nothing to show yet.')}</p>}
    <ul className="mt-4 space-y-2">{totals.map(p=>{const pct=p.goal?Math.min(100,Math.round(p.worked/p.goal*100)):0;return <li key={p.id} className={`overflow-hidden rounded-2xl ring-1 transition ${open===p.id?'ring-emerald-200':'ring-slate-100'}`}>
     <button type="button" aria-expanded={open===p.id} onClick={()=>setOpen(open===p.id?null:p.id)} className="flex w-full items-center gap-3 p-3.5 text-left hover:bg-slate-50">
      <span className="hidden sm:contents"><Avatar id={p.id} name={p.name}/></span>
@@ -124,7 +142,7 @@ export default function AttendanceAdmin(){
      <span className="flex items-center gap-1.5"><span className="w-8 text-[11px] font-semibold text-slate-400 uppercase">{dt('Out')}</span>{x.missedOut?<span className="font-semibold text-rose-600">{dt('Missing')}</span>:x.out?<>{thumb(x,'out')}<span className="tabular-nums font-semibold text-slate-900">{clock(x.out)}</span>{pin(x.outLat,x.outLng,dt('Clock-out location'))}</>:<span className="font-semibold text-emerald-700">{dt('Working')}</span>}</span>
      <span className="ml-auto text-right tabular-nums"><span className="font-extrabold text-slate-900">{hours(x.workedMin)}</span>{x.overtimeMin>0&&<span className="ml-1.5 rounded bg-amber-50 px-1.5 py-0.5 text-xs font-semibold text-amber-700">+{hours(x.overtimeMin)}</span>}</span>
     </li>)}</ul>}
-   </li>;})}</ul>
+   </li>;})}</ul></>}
   </section>
   {edit&&<div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[2px]" onClick={()=>setEdit(null)}>
    <div role="dialog" aria-modal="true" aria-label={members.some(p=>p.id===edit.id)?dt('Edit'):dt('Add a person')} onClick={e=>e.stopPropagation()} className="w-full max-w-md space-y-4 rounded-3xl bg-white p-6 shadow-2xl">
