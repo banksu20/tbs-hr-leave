@@ -5,10 +5,11 @@ import { useState, useEffect, type ComponentType } from "react";
 import { useNavigate } from "react-router-dom";
 import liff from "@line/liff";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Thermometer, Palmtree, CalendarDays, Users, Plus, ChevronRight, ShieldCheck, GraduationCap, FileCheck2, Car, Clock3 } from "lucide-react";
+import { Thermometer, Palmtree, CalendarDays, Users, Plus, ChevronRight, ShieldCheck, GraduationCap, FileCheck2, Car, Clock3, MessageCircleHeart } from "lucide-react";
 import { fetchSops } from "@/lib/sop";
 import { loadTravel, money, monthSummary } from "@/lib/travel";
 import { clock, loadAttendance } from "@/lib/attendance";
+import { loadVoice } from "@/lib/voice";
 import HolidaysModal from "./HolidaysModal";
 import { useLeaveQuota } from "@/hooks/useLeaveQuota";
 import tbsLogo from "@/image/TBS-Logo.png";
@@ -96,6 +97,7 @@ const Dashboard = ({ employeePreview = false, profile, registration }: { employe
   const [isIntern, setIsIntern] = useState(false);
   const [sopPending, setSopPending] = useState<number | null>(null);
   const [attendance, setAttendance] = useState<{ open: string | null; workToday: boolean } | null>(null);
+  const [voice, setVoice] = useState<{ surveys: number; replies: number } | null>(null);
   const [travel, setTravel] = useState<{ open: boolean; configured: boolean; client: string; total: number; trips: number; paper: number } | null>(null);
 
   const { t, language } = useLanguage();
@@ -120,6 +122,7 @@ const Dashboard = ({ employeePreview = false, profile, registration }: { employe
     let active = true;
     fetchSops().then(docs => { if (active) setSopPending(docs.filter(d => !d.acceptedAt).length); }).catch(() => undefined);
     loadAttendance().then(a => { if (active) setAttendance(a.eligible ? { open: a.open?.in ?? null, workToday: a.workToday } : null); }).catch(() => undefined);
+    loadVoice().then(v => { if (active) setVoice(v.access ? { surveys: (v.surveys ?? []).filter(x => !x.mine).length, replies: (v.feedback ?? []).filter(f => f.reply && !f.seen).length } : null); }).catch(() => undefined);
     loadTravel().then(t => { if (active) setTravel(t.eligible ? { open: !!t.trip, configured: t.configured, client: t.trip?.stops.at(-1)?.clientName ?? '', ...monthSummary(t.recent) } : null); }).catch(() => undefined);
     return () => { active = false; };
   }, [employeePreview]);
@@ -301,6 +304,18 @@ const Dashboard = ({ employeePreview = false, profile, registration }: { employe
               <span className="block text-sm font-bold text-slate-800">{th ? 'ลงเวลาทำงาน' : 'Clock in'}</span>
               <span className={`block text-[11px] font-medium ${attendance.open ? 'text-emerald-700' : 'text-slate-500'}`}>{attendance.open ? (th ? `ทำงานตั้งแต่ ${clock(attendance.open)}` : `Working since ${clock(attendance.open)}`) : attendance.workToday ? (th ? 'กดลงเวลาเข้าและออก ดูชั่วโมงของฉัน' : 'Clock in and out, see my hours') : (th ? 'วันนี้เข้าออฟฟิศ ไม่ต้องลงเวลา' : 'Office day today, no clock-in needed')}</span>
             </span>
+            <ChevronRight className="h-5 w-5 shrink-0 text-slate-400" />
+          </button>
+        )}
+
+        {voice && (
+          <button type="button" onClick={() => navigate("/voice")} className={`flex w-full items-center gap-3 rounded-2xl border p-4 text-left shadow-xs transition active:scale-[0.98] ${voice.surveys || voice.replies ? 'border-indigo-200 bg-indigo-50' : 'border-slate-100 bg-white hover:border-indigo-200'}`}>
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-linear-to-br/srgb from-violet-500 to-indigo-600 text-white"><MessageCircleHeart className="h-5 w-5" /></span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-bold text-slate-800">{th ? 'เสียงของคุณ' : 'Your voice'}</span>
+              <span className={`block text-[11px] font-medium ${voice.surveys || voice.replies ? 'text-indigo-700' : 'text-slate-500'}`}>{voice.replies ? (th ? `HR ตอบกลับ ${voice.replies} เรื่อง` : `${voice.replies} new HR repl${voice.replies > 1 ? 'ies' : 'y'}`) : voice.surveys ? (th ? `แบบสอบถาม ${voice.surveys} ชุด` : `${voice.surveys} survey${voice.surveys > 1 ? 's' : ''} to answer`) : (th ? 'ส่งความเห็นถึง HR' : 'Send feedback to HR')}</span>
+            </span>
+            {!!(voice.surveys + voice.replies) && <span className="grid h-6 min-w-6 place-items-center rounded-full bg-indigo-600 px-1.5 text-xs font-bold text-white">{voice.surveys + voice.replies}</span>}
             <ChevronRight className="h-5 w-5 shrink-0 text-slate-400" />
           </button>
         )}

@@ -17,6 +17,12 @@ const schema=z.discriminatedUnion('action',[
  z.object({action:z.literal('travel-form-email'),month:z.string().regex(/^20\d{2}-(0[1-9]|1[0-2])$/),userId:z.string().min(1).max(64),pdf:z.string().min(200).max(6000000).regex(/^JVBERi0[A-Za-z0-9+/]*={0,2}$/)}),
  z.object({action:z.literal('attendance-settings-save'),enabled:z.boolean()}),
  z.object({action:z.literal('attendance-person-save'),userId:z.string().min(1).max(64),member:z.boolean(),kind:z.enum(['part-time','wfh']).optional(),wfhDays:z.array(z.number().int().min(1).max(7)).max(7).optional()}),
+ z.object({action:z.literal('voice-settings-save'),enabled:z.boolean()}),
+ z.object({action:z.literal('voice-tester-save'),userId:z.string().min(1).max(64),tester:z.boolean()}),
+ z.object({action:z.literal('voice-topic'),ids:z.array(z.number().int().positive()).min(1).max(200),topic:z.string().trim().max(80).optional(),severity:z.number().int().min(1).max(3).nullable().optional()}),
+ z.object({action:z.literal('voice-reply'),ids:z.array(z.number().int().positive()).min(1).max(200),status:z.enum(['received','in_progress','done','not_doing']),reply:z.string().trim().max(1000).default('')}),
+ z.object({action:z.literal('voice-round-open'),code:z.enum(['O1','G2','M1','M3'])}),
+ z.object({action:z.literal('voice-round-close'),code:z.enum(['O1','G2','M1','M3'])}),
  z.object({action:z.literal('attendance-fix-decide'),id:z.number().int().positive(),decision:z.enum(['approve','reject']),note:z.string().trim().max(500).default('')}),
 ]);
 export default async function handler(req:VercelRequest,res:VercelResponse){
@@ -40,7 +46,7 @@ export default async function handler(req:VercelRequest,res:VercelResponse){
     res.setHeader('Content-Type','image/jpeg');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Cache-Control','private, max-age=300');
     return res.status(200).send(Buffer.from(r.content,'base64'));
    }
-   const views:Record<string,string>={people:'hr-people',alerts:'people-alerts',sops:'hr-sops',travel:'travel-settings',trips:'travel-trips',trip:'travel-trip',payout:'travel-payout',form:'travel-form',attendance:'attendance-overview'};
+   const views:Record<string,string>={people:'hr-people',alerts:'people-alerts',sops:'hr-sops',travel:'travel-settings',trips:'travel-trips',trip:'travel-trip',payout:'travel-payout',form:'travel-form',attendance:'attendance-overview',voice:'voice-overview'};
    if(!Object.hasOwn(views,view))return json(res,404,{error:'Unknown view'});
    const tripId=Number(req.query?.id);
    if(view==='trip'&&!(Number.isInteger(tripId)&&tripId>0))return json(res,422,{error:'Invalid trip'});

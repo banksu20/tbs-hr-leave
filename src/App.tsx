@@ -23,6 +23,7 @@ const EmailDecision = lazy(() => import('@/pages/EmailDecision'));
 const SopCenter = lazy(() => import('@/pages/SopCenter'));
 const TravelClaims = lazy(() => import('@/pages/TravelClaims'));
 const Attendance = lazy(() => import('@/pages/Attendance'));
+const Voice = lazy(() => import('@/pages/Voice'));
 const TravelReview = lazy(() => import('@/pages/TravelReview'));
 const NotFound = lazy(() => import("@/pages/NotFound"));
 const SickAcknowledgement = lazy(() => import("@/pages/SickAcknowledgement"));
@@ -208,6 +209,7 @@ const App = () => {
 
             <Route path="/sops" element={!localUser ? <ProfileSetup defaultName={userProfile?.displayName || ""} onSave={handleSaveProfile} /> : <SopCenter />} />
             <Route path="/attendance" element={!localUser ? <ProfileSetup defaultName={userProfile?.displayName || ""} onSave={handleSaveProfile} /> : <Attendance />} />
+            <Route path="/voice" element={!localUser ? <ProfileSetup defaultName={userProfile?.displayName || ""} onSave={handleSaveProfile} /> : <Voice />} />
             <Route path="/travel" element={!localUser ? <ProfileSetup defaultName={userProfile?.displayName || ""} onSave={handleSaveProfile} /> : <TravelClaims />} />
 
             <Route path="*" element={<NotFound />} />

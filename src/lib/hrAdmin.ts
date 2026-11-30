@@ -50,3 +50,16 @@ export const loadTravelForm=(month:string,userId:string)=>call<TravelFormData>({
 export const saveTravelForm=(month:string,userId:string,data:ReimbursementForm)=>call<TravelFormData>({body:{action:'travel-form-save',month,userId,data}}).then(formNumbers);
 export const emailTravelForm=(month:string,userId:string,pdf:string)=>call<{sentTo:string;lastEmail?:{at:string;by:string}|null}>({body:{action:'travel-form-email',month,userId,pdf}});
 export const resetTravelForm=(month:string,userId:string)=>call<TravelFormData>({body:{action:'travel-form-reset',month,userId}}).then(formNumbers);
+export type AdminVoiceItem=import('./voice').VoiceItem&{userId:string;name:string;department:string|null;topic:string|null;severity:1|2|3|null;repliedBy:string|null};
+export interface SurveyResponse {userId:string;name:string;department:string|null;aboutId:string|null;about:string|null;x:number;y:number;at:string;prev:import('./voice').Point|null}
+export type AdminSurvey=import('./voice').SurveyInfo&{invited:number;rounds:number;round:{id:number;openedAt:string;openedBy:string|null;closedAt:string|null;answered:number}|null;responses:SurveyResponse[];average:import('./voice').Point|null};
+export interface VoiceOverview {scores:boolean;settings:{enabled:boolean;updatedAt:string;updatedBy:string|null};people:{id:string;name:string;department:string|null;tester:boolean}[];feedback:AdminVoiceItem[];surveys:AdminSurvey[]}
+const voiceNumbers=(o:VoiceOverview):VoiceOverview=>({...o,surveys:o.surveys.map(s=>({...s,invited:Number(s.invited),rounds:Number(s.rounds),round:s.round?{...s.round,answered:Number(s.round.answered)}:null,average:s.average?{x:Number(s.average.x),y:Number(s.average.y)}:null,responses:s.responses.map(r=>({...r,x:Number(r.x),y:Number(r.y),prev:r.prev?{x:Number(r.prev.x),y:Number(r.prev.y)}:null}))}))});
+const voiceCall=(body?:Record<string,unknown>)=>call<VoiceOverview>(body?{body}:{view:'voice'}).then(voiceNumbers);
+export const loadVoiceOverview=()=>voiceCall();
+export const saveVoiceOn=(enabled:boolean)=>voiceCall({action:'voice-settings-save',enabled});
+export const saveVoiceTester=(userId:string,tester:boolean)=>voiceCall({action:'voice-tester-save',userId,tester});
+export const setVoiceTopic=(ids:number[],topic:string,severity:number|null)=>voiceCall({action:'voice-topic',ids,topic,severity});
+export const replyVoice=(ids:number[],status:string,reply:string)=>voiceCall({action:'voice-reply',ids,status,reply});
+export const openSurveyRound=(code:string)=>voiceCall({action:'voice-round-open',code});
+export const closeSurveyRound=(code:string)=>voiceCall({action:'voice-round-close',code});
