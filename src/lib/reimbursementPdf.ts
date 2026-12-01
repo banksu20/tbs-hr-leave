@@ -1,8 +1,9 @@
 import type {Content,TableCell,TDocumentDefinitions} from 'pdfmake/interfaces';
-import {adminReceiptUrl,type Evidence,type ReimbursementForm} from '@/lib/hrAdmin';
+import {adminReceiptUrl,type Evidence,type FormRoute,type ReimbursementForm} from '@/lib/hrAdmin';
+import {routeMap} from '@/lib/routeMap';
 import {bahtText} from '@/lib/bahtText';
 import {accountText,bankEn} from '@/lib/banks';
-import {F,dmy,enDate,fmt,num,thDate} from '@/lib/reimbursementText';
+import {F,dmy,enDate,fmt,num,routeLegend,routeTitle,thDate} from '@/lib/reimbursementText';
 
 export const maxEmailPdf=4200000;
 
@@ -24,8 +25,9 @@ async function picture(url:string,max:number,type:'image/jpeg'|'image/png'){
 }
 const chunk=<X,>(l:X[],n:number)=>Array.from({length:Math.ceil(l.length/n)},(_,i)=>l.slice(i*n,i*n+n));
 
-export async function reimbursementDocument(form:ReimbursementForm,evidence:Evidence[],month:string):Promise<TDocumentDefinitions>{
+export async function reimbursementDocument(form:ReimbursementForm,evidence:Evidence[],month:string,routes:FormRoute[]=[]):Promise<TDocumentDefinitions>{
  const [logo,...shots]=await Promise.all([picture('/tbs-icon.png',300,'image/png'),...evidence.map(e=>e.mime==='application/pdf'?Promise.resolve(''):picture(adminReceiptUrl(e.id),1100,'image/jpeg'))]);
+ const maps=await Promise.all(routes.map(r=>routeMap(r).catch(()=>'')));
  const total=form.rows.reduce((a,r)=>a+num(r.amount),0);
  const head=(th:string,en:string):TableCell=>({stack:[{text:th,bold:true},{text:en,bold:true,fontSize:8.5}],alignment:'center'});
  const rows:TableCell[][]=form.rows.map(r=>[dmy(r.date),r.detail,{text:r.amount===null||r.amount===''?'':fmt(num(r.amount)),alignment:'right'},r.remark]);
@@ -63,15 +65,25 @@ export async function reimbursementDocument(form:ReimbursementForm,evidence:Evid
   {canvas:[{type:'line',x1:0,y1:0,x2:515,y2:0,lineWidth:1.5}],margin:[0,0,0,8]} as Content,
   {table:{widths:['*','*'],heights:[350,350],body:chunk([...p.map(card),...Array.from({length:(2-p.length%2)%2},()=>({text:''}) as TableCell)],2)},layout:{paddingTop:()=>4,paddingLeft:()=>4,paddingRight:()=>4}},
  ],pageBreak:'before'}));
+ const mapPages=chunk(routes.map((r,i)=>({r,img:maps[i]})),2);
+ const mapContent:Content[]=mapPages.map((p,i):Content=>({stack:[
+  {columns:[{text:F.map,bold:true},{text:`${form.nameTh} · ${month} · ${i+1}/${mapPages.length}`,alignment:'right',bold:true}],margin:[0,0,0,4]},
+  {canvas:[{type:'line',x1:0,y1:0,x2:515,y2:0,lineWidth:1.5}],margin:[0,0,0,8]} as Content,
+  ...p.map(({r,img}):Content=>({table:{widths:['*'],body:[[{stack:[
+   {text:routeTitle(r),bold:true,fontSize:9.5,margin:[0,0,0,4]},
+   img?{image:img,width:505}:{text:'-',alignment:'center',margin:[0,140,0,140]},
+   {text:routeLegend(r),fontSize:8.5,margin:[0,4,0,0]},
+  ]}]]},layout:{paddingTop:()=>4,paddingLeft:()=>4,paddingRight:()=>4,paddingBottom:()=>4},margin:[0,0,0,10]})),
+ ],pageBreak:'before'}));
  return {
   pageSize:'A4',pageMargins:[40,34,40,30],
   info:{title:`${F.titleEn} ${form.nameEn||form.nameTh} ${month}`,author:'TBS HR'},
   defaultStyle:{font:'Sarabun',fontSize:10.5,lineHeight:1.15,color:'#000000'},
-  content:[...first,...evidencePages],
+  content:[...first,...evidencePages,...mapContent],
  };
 }
 
-export async function reimbursementPdfBase64(form:ReimbursementForm,evidence:Evidence[],month:string){
- const [pdfMake,doc]=await Promise.all([import('@/lib/downloadReportPdf').then(m=>m.loadPdfMake()),reimbursementDocument(form,evidence,month)]);
+export async function reimbursementPdfBase64(form:ReimbursementForm,evidence:Evidence[],month:string,routes:FormRoute[]=[]){
+ const [pdfMake,doc]=await Promise.all([import('@/lib/downloadReportPdf').then(m=>m.loadPdfMake()),reimbursementDocument(form,evidence,month,routes)]);
  return pdfMake.createPdf(doc).getBase64();
 }

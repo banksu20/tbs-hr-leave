@@ -3,10 +3,11 @@ import {createPortal} from 'react-dom';
 import {AlertTriangle,ArrowLeft,CheckCircle2,FileText,Loader2,Mail,MailCheck,Plus,Printer,RotateCcw,Save,Trash2} from 'lucide-react';
 import {useDashboardText} from '@/hooks/useDashboardText';
 import {useLanguage} from '@/hooks/useLanguage';
-import {adminReceiptUrl,emailTravelForm,loadTravelForm,resetTravelForm,saveTravelForm,type Evidence,type FormRow,type ReimbursementForm as Form,type TravelFormData} from '@/lib/hrAdmin';
+import {adminReceiptUrl,emailTravelForm,loadTravelForm,resetTravelForm,saveTravelForm,type Evidence,type FormRoute,type FormRow,type ReimbursementForm as Form,type TravelFormData} from '@/lib/hrAdmin';
 import {bahtText} from '@/lib/bahtText';
 import {accountText,bankEn,banks} from '@/lib/banks';
-import {F,dmy,enDate,fmt,num,thDate} from '@/lib/reimbursementText';
+import {F,dmy,enDate,fmt,num,routeLegend,routeTitle,thDate} from '@/lib/reimbursementText';
+import {routeMap} from '@/lib/routeMap';
 
 const css=`
 .rf-overlay{position:fixed;inset:0;height:100dvh;z-index:60;overflow:auto;background:#e2e8f0}
@@ -49,6 +50,16 @@ function EvidenceCard({e}:{e:Evidence}){
  </div>;
 }
 
+function RouteCard({r}:{r:FormRoute}){
+ const [img,setImg]=useState<string|null>(null);
+ useEffect(()=>{let on=true;routeMap(r).then(v=>{if(on)setImg(v);}).catch(()=>{if(on)setImg('');});return ()=>{on=false;};},[r]);
+ return <div style={{border:'1px solid #000',display:'flex',flexDirection:'column',minHeight:0}}>
+  <div style={{borderBottom:'1px solid #000',padding:'2px 6px',fontWeight:600,fontSize:11.5}}>{routeTitle(r)}</div>
+  <div style={{flex:1,minHeight:0,display:'grid',placeItems:'center',padding:4}}>{img?<img src={img} alt={routeTitle(r)} style={{maxWidth:'100%',maxHeight:'100%',objectFit:'contain'}}/>:img===null?<Loader2 className="animate-spin" style={{width:20,height:20}}/>:'-'}</div>
+  <div style={{borderTop:'1px solid #000',padding:'2px 6px',fontSize:10.5}}>{routeLegend(r)}</div>
+ </div>;
+}
+
 export default function ReimbursementForm({month,userId,onClose}:{month:string;userId:string;onClose:()=>void}){
  const dt=useDashboardText();const {language}=useLanguage();
  const [data,setData]=useState<TravelFormData|null>(null),[form,setForm]=useState<Form|null>(null),[dirty,setDirty]=useState(false),[busy,setBusy]=useState(''),[error,setError]=useState(''),[confirmReset,setConfirmReset]=useState(false),[confirmMail,setConfirmMail]=useState(false),[sent,setSent]=useState('');
@@ -67,7 +78,7 @@ export default function ReimbursementForm({month,userId,onClose}:{month:string;u
   setBusy('email');setError('');
   try{
    const {maxEmailPdf,reimbursementPdfBase64}=await import('@/lib/reimbursementPdf');
-   const pdf=await reimbursementPdfBase64(form,data.evidence,month);
+   const pdf=await reimbursementPdfBase64(form,data.evidence,month,data.routes??[]);
    if(pdf.length>maxEmailPdf)throw Error(dt('This PDF is too large to email. Print it instead.'));
    const r=await emailTravelForm(month,userId,pdf);setSent(r.sentTo);if(r.lastEmail)setData(d=>d&&{...d,lastEmail:r.lastEmail});
   }catch(e){setError((e as Error).message);}finally{setBusy('');}
@@ -79,6 +90,7 @@ export default function ReimbursementForm({month,userId,onClose}:{month:string;u
  const when=(at:string)=>new Date(at).toLocaleString(language==='th'?'th-TH':'en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Bangkok'});
  const pad=Math.max(0,11-(form?.rows.length??0));
  const pages=chunk(data?.evidence??[],4);
+ const mapPages=chunk(data?.routes??[],2);
  const inp=(k:'nameTh'|'nameEn'|'position'|'department'|'approver',w:string)=><input className="rf-in" style={{width:w}} value={form?.[k]??''} onChange={e=>set(k,e.target.value)}/>;
  const shell=<div className="rf-overlay" role="dialog" aria-modal="true" aria-label={dt('Reimbursement form')}>
   <style>{css}</style>
@@ -154,6 +166,10 @@ export default function ReimbursementForm({month,userId,onClose}:{month:string;u
    {pages.map((p,i)=><section key={i} className="rf-sheet" style={{display:'flex',flexDirection:'column',zoom:fit}}>
     <div style={{display:'flex',justifyContent:'space-between',fontWeight:700,borderBottom:'2px solid #000',paddingBottom:4,marginBottom:8}}><span>{F.evidence}</span><span>{form.nameTh} · {month} · {i+1}/{pages.length}</span></div>
     <div style={{flex:1,minHeight:0,display:'grid',gridTemplateColumns:'1fr 1fr',gridTemplateRows:'1fr 1fr',gap:8}}>{p.map(e=><EvidenceCard key={e.id} e={e}/>)}</div>
+   </section>)}
+   {mapPages.map((p,i)=><section key={'map'+i} className="rf-sheet" style={{display:'flex',flexDirection:'column',zoom:fit}}>
+    <div style={{display:'flex',justifyContent:'space-between',fontWeight:700,borderBottom:'2px solid #000',paddingBottom:4,marginBottom:8}}><span>{F.map}</span><span>{form.nameTh} · {month} · {i+1}/{mapPages.length}</span></div>
+    <div style={{flex:1,minHeight:0,display:'grid',gridTemplateRows:'1fr 1fr',gap:8}}>{p.map(r=><RouteCard key={r.id} r={r}/>)}</div>
    </section>)}
   </>}
  </div>;

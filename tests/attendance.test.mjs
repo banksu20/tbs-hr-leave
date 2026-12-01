@@ -86,7 +86,7 @@ test('a missing day can be added, cancelled or decided by HR, and times cannot o
  st=await emp('attendance-fix-cancel',{accountId:P,id});
  assert.equal(st.fixes.some(f=>f.id===id),false);
  st=await emp('attendance-fix',{accountId:P,date:day,in:'10:00',out:'14:00',reason:'Phone was dead'});
- const o=await dash('attendance-fix-decide',{id:st.fixes[0].id,action:'approve',note:'ok'});
+ const o=await dash('attendance-fix-decide',{id:st.fixes[0].id,action:'approve',note:'ok',from:day});
  assert.equal(o.fixes.find(f=>f.id===st.fixes[0].id).status,'approved');
  assert.ok(o.shifts.some(s=>s.date===day&&s.workedMin===240));
  assert.equal((await dash('attendance-fix-decide',{id:st.fixes[0].id,action:'reject'})).statusCode,409);

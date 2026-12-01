@@ -12,6 +12,8 @@ export const F={
  total:'รวมทั้งสิ้น',bankTh:'โดยให้โอนเงินเข้าบัญชี ธนาคาร',noTh:'เลขที่',bankEn:'by transferring money to the account',noEn:'No.',
  signTh:'ลงชื่อ',signEn:'Sign',approveTh:'อนุมัติโดย',approveEn:'Approved by',
  evidence:'หลักฐานการจ่ายเงิน / Payment evidence',pdf:'ไฟล์ PDF · พิมพ์แยกแล้วแนบ / PDF file · print separately and attach',
+ map:'แผนที่เส้นทาง / Route map',modes:{car:'รถยนต์ / Car',motorcycle:'มอเตอร์ไซค์ / Motorcycle',grab:'Grab',taxi:'แท็กซี่ / Taxi'} as Record<string,string>,
+ start:{office:'จุดเริ่ม: ออฟฟิศ / Start: office',home:'จุดเริ่ม: บ้าน / Start: home'} as Record<string,string>,back:'กลับออฟฟิศ / Back to office',
  kinds:{toll:'ค่าทางด่วน / Toll',parking:'ค่าจอดรถ / Parking',grab:'Grab',taxi:'แท็กซี่ / Taxi',other:'อื่นๆ / Other'} as Record<string,string>,
 };
 export const thDate=(d:string|null)=>d?new Date(d+'T00:00:00+07:00').toLocaleDateString('th-TH',{day:'numeric',month:'long',year:'numeric',timeZone:'Asia/Bangkok'}):'..........';
@@ -19,3 +21,5 @@ export const enDate=(d:string|null)=>d?new Date(d+'T00:00:00+07:00').toLocaleDat
 export const dmy=(d:string|null)=>d?d.split('-').reverse().join('/'):'';
 export const num=(v:FormRow['amount'])=>{const n=typeof v==='number'?v:parseFloat(String(v??''));return Number.isFinite(n)?n:0;};
 export const fmt=(n:number)=>n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+export const routeTitle=(r:import('@/lib/hrAdmin').FormRoute)=>`${F.map} · ${dmy(r.date)} · ${F.modes[r.mode]??r.mode} · ${r.km.toLocaleString('en-US',{maximumFractionDigits:1})} km · ฿${fmt(r.amount)}`;
+export const routeLegend=(r:import('@/lib/hrAdmin').FormRoute)=>[`S = ${F.start[r.startFrom]??r.startFrom}`,...r.stops.map(s=>`${s.seq} = ${s.clientName}`),...(r.points.some(p=>p.kind==='return_office')?[`E = ${F.back}`]:[])].join('   ·   ');
