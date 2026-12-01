@@ -7,7 +7,7 @@ import {adminReceiptUrl,emailTravelForm,loadTravelForm,resetTravelForm,saveTrave
 import {bahtText} from '@/lib/bahtText';
 import {accountText,bankEn,banks} from '@/lib/banks';
 import {F,dmy,enDate,fmt,num,routeLegend,routeTitle,thDate} from '@/lib/reimbursementText';
-import {routeMap} from '@/lib/routeMap';
+import {routeLink,routeMap} from '@/lib/routeMap';
 
 const css=`
 .rf-overlay{position:fixed;inset:0;height:100dvh;z-index:60;overflow:auto;background:#e2e8f0}
@@ -56,7 +56,7 @@ function RouteCard({r}:{r:FormRoute}){
  return <div style={{border:'1px solid #000',display:'flex',flexDirection:'column',minHeight:0}}>
   <div style={{borderBottom:'1px solid #000',padding:'2px 6px',fontWeight:600,fontSize:11.5}}>{routeTitle(r)}</div>
   <div style={{flex:1,minHeight:0,display:'grid',placeItems:'center',padding:4}}>{img?<img src={img} alt={routeTitle(r)} style={{maxWidth:'100%',maxHeight:'100%',objectFit:'contain'}}/>:img===null?<Loader2 className="animate-spin" style={{width:20,height:20}}/>:'-'}</div>
-  <div style={{borderTop:'1px solid #000',padding:'2px 6px',fontSize:10.5}}>{routeLegend(r)}</div>
+  <div style={{borderTop:'1px solid #000',padding:'2px 6px',fontSize:10.5}}>{routeLegend(r)}{routeLink(r)&&<> · <a href={routeLink(r)} target="_blank" rel="noreferrer" style={{color:'#0369a1',textDecoration:'underline'}}>{F.open}</a></>}</div>
  </div>;
 }
 

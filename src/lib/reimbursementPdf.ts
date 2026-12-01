@@ -1,6 +1,6 @@
 import type {Content,TableCell,TDocumentDefinitions} from 'pdfmake/interfaces';
 import {adminReceiptUrl,type Evidence,type FormRoute,type ReimbursementForm} from '@/lib/hrAdmin';
-import {routeMap} from '@/lib/routeMap';
+import {routeLink,routeMap} from '@/lib/routeMap';
 import {bahtText} from '@/lib/bahtText';
 import {accountText,bankEn} from '@/lib/banks';
 import {F,dmy,enDate,fmt,num,routeLegend,routeTitle,thDate} from '@/lib/reimbursementText';
@@ -71,8 +71,8 @@ export async function reimbursementDocument(form:ReimbursementForm,evidence:Evid
   {canvas:[{type:'line',x1:0,y1:0,x2:515,y2:0,lineWidth:1.5}],margin:[0,0,0,8]} as Content,
   ...p.map(({r,img}):Content=>({table:{widths:['*'],body:[[{stack:[
    {text:routeTitle(r),bold:true,fontSize:9.5,margin:[0,0,0,4]},
-   img?{image:img,width:505}:{text:'-',alignment:'center',margin:[0,140,0,140]},
-   {text:routeLegend(r),fontSize:8.5,margin:[0,4,0,0]},
+   img?{image:img,width:490,alignment:'center'}:{text:'-',alignment:'center',margin:[0,140,0,140]},
+   {text:[routeLegend(r),...(routeLink(r)?['  ·  ',{text:F.open,link:routeLink(r),color:'#0369a1',decoration:'underline' as const}]:[])],fontSize:8.5,margin:[0,4,0,0]},
   ]}]]},layout:{paddingTop:()=>4,paddingLeft:()=>4,paddingRight:()=>4,paddingBottom:()=>4},margin:[0,0,0,10]})),
  ],pageBreak:'before'}));
  return {

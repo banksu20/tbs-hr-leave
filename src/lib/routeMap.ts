@@ -1,4 +1,4 @@
-import type {FormRoute} from '@/lib/hrAdmin';
+import {routeMapImage,type FormRoute} from '@/lib/hrAdmin';
 
 const T=256;
 const px=(lat:number,lng:number,z:number)=>{const s=T*2**z,r=Math.sin(lat*Math.PI/180);return {x:(lng+180)/360*s,y:(0.5-Math.log((1+r)/(1-r))/(4*Math.PI))*s};};
@@ -9,7 +9,23 @@ export function routeStops(r:FormRoute){
  return r.points.map(p=>({...p,label:p.kind==='arrive'?String(byStop.get(p.stopId??-1)?.seq??''):p.kind==='return_office'?'E':'S'}));
 }
 
-export async function routeMap(r:FormRoute,W=1000,H=620){
+const cache=new Map<string,Promise<string>>();
+export function routeMap(r:FormRoute){
+ const pts=routeStops(r);
+ const key=pts.map(p=>`${p.label}:${p.lat},${p.lng}`).join('|');
+ if(!cache.has(key))cache.set(key,(pts.length>1?routeMapImage(pts.map(p=>({lat:p.lat,lng:p.lng,label:p.label}))):Promise.reject(new Error('none'))).catch(()=>{cache.delete(key);return osmMap(r);}));
+ return cache.get(key)!;
+}
+
+export function routeLink(r:FormRoute){
+ const pts=routeStops(r).map(p=>`${p.lat},${p.lng}`);
+ if(pts.length<2)return '';
+ const q=new URLSearchParams({api:'1',origin:pts[0],destination:pts[pts.length-1],travelmode:'driving'});
+ if(pts.length>2)q.set('waypoints',pts.slice(1,-1).join('|'));
+ return `https://www.google.com/maps/dir/?${q.toString()}`;
+}
+
+async function osmMap(r:FormRoute,W=1000,H=620){
  const pts=routeStops(r);
  const c=document.createElement('canvas');c.width=W;c.height=H;
  const g=c.getContext('2d');if(!g||!pts.length)return '';

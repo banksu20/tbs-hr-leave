@@ -73,3 +73,30 @@ export async function routeKm(from:{lat:number;lng:number},to:{lat:number;lng:nu
  if(out.meters==null||!Number.isFinite(m)||m<0)return 0;
  return Math.round(m/10)/100;
 }
+
+export interface MapPoint {lat:number;lng:number;label:string}
+async function legLine(from:MapPoint,to:MapPoint){
+ try{const out=await maps<{polyline?:string|null}>({op:'route',from:{lat:from.lat,lng:from.lng},to:{lat:to.lat,lng:to.lng}});return typeof out.polyline==='string'&&out.polyline?out.polyline:'';}
+ catch{return '';}
+}
+const ll=(p:MapPoint)=>`${p.lat.toFixed(6)},${p.lng.toFixed(6)}`;
+export async function routeImage(points:MapPoint[]):Promise<string>{
+ const secret=webhookSecret();
+ if(!secret)throw new MapsError(503,'Maps are not set up yet. Please tell HR.');
+ const lines=await Promise.all(points.slice(1).map((p,i)=>legLine(points[i],p)));
+ const q=new URLSearchParams({size:'640x400',scale:'2',format:'jpg',language:'th',region:'TH',maptype:'roadmap'});
+ const style='color:0x0369a1dd|weight:5';
+ lines.forEach((l,i)=>q.append('path',l?`${style}|enc:${l}`:`${style}|${ll(points[i])}|${ll(points[i+1])}`));
+ const seen=new Set<string>();
+ points.forEach(p=>{const k=ll(p);if(seen.has(k))return;seen.add(k);const c=p.label==='S'?'green':p.label==='E'?'black':'red';const lab=/^[A-Z0-9]$/.test(p.label)?`|label:${p.label}`:'';q.append('markers',`color:${c}${lab}|${k}`);});
+ let query=q.toString();
+ if(query.length>15000){const s=new URLSearchParams(q);s.delete('path');s.append('path',`${style}|${points.map(ll).join('|')}`);query=s.toString();}
+ let r:Response;
+ try{r=await timed(`${N8N_BASE}/webhook/maps`,{method:'POST',headers:{'Content-Type':'application/json','ngrok-skip-browser-warning':'true','x-ceo-webhook-secret':secret},body:JSON.stringify({op:'staticmap',query})});}
+ catch{throw new MapsError(503,'Maps are not available right now. Please try again.');}
+ const type=r.headers.get('content-type')||'';
+ if(!r.ok||!/^image\//.test(type))throw new MapsError(503,'Maps are not available right now. Please try again.');
+ const buf=Buffer.from(await r.arrayBuffer());
+ if(buf.length<500)throw new MapsError(503,'Maps are not available right now. Please try again.');
+ return `data:${type.split(';')[0]};base64,${buf.toString('base64')}`;
+}

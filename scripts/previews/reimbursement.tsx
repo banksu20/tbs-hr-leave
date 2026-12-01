@@ -33,6 +33,7 @@ window.fetch=async(input,init)=>{
  const u=String(input instanceof Request?input.url:input);
  if(u.includes('/api/hr-admin?view=form'))return new Response(JSON.stringify({ok:true,...data}),{headers:{'Content-Type':'application/json'}});
  if(u.includes('/api/hr-admin?view=receipt')){const id=new URL(u,location.href).searchParams.get('id');return new Response(await receipt(id==='r2'?'Toll ฿50':id==='r3'?'Parking ฿20':'Parking ฿60'),{headers:{'Content-Type':'image/png'}});}
+ if(u.endsWith('/api/hr-admin')&&init?.body){const b=JSON.parse(String(init.body));if(b.action==='route-map'){const img=await realFetch(b.points[0].lat===13.6905?'/design/maps/route-22.jpg':'/design/maps/route-21.jpg').then(r=>r.ok?r.blob():null);if(!img)return new Response(JSON.stringify({error:'no map'}),{status:503});const d=await new Promise<string>(r=>{const f=new FileReader();f.onload=()=>r(String(f.result));f.readAsDataURL(img);});return new Response(JSON.stringify({ok:true,image:d}),{headers:{'Content-Type':'application/json'}});}}
  return realFetch(input,init);
 };
 (window as unknown as {makePdf:()=>Promise<string>}).makePdf=()=>reimbursementPdfBase64(data.form,data.evidence,'2026-11',routes);

@@ -1,5 +1,5 @@
 import type {VercelRequest,VercelResponse} from '../_lib/platform.js';import {z} from 'zod';
-import {json} from '../_lib/http.js';import {findPlaces,MapsError} from '../_lib/maps.js';import {dashboardCall,dashboardSession,sameOrigin} from '../_lib/dashboardAuth.js';
+import {json} from '../_lib/http.js';import {findPlaces,MapsError,routeImage} from '../_lib/maps.js';import {dashboardCall,dashboardSession,sameOrigin} from '../_lib/dashboardAuth.js';
 const role=z.object({role:z.string().trim().min(1).max(80),timeShare:z.number().positive().max(100)});
 const schema=z.discriminatedUnion('action',[
  z.object({action:z.literal('hr-people-save'),userId:z.string().min(1).max(64),careerLevel:z.enum(['','operational','manager','c_level']),managerId:z.string().max(64).default(''),roles:z.array(role).max(8),workEmail:z.union([z.string().trim().email().max(200),z.literal('')]).optional()}),
@@ -23,6 +23,7 @@ const schema=z.discriminatedUnion('action',[
  z.object({action:z.literal('voice-reply'),ids:z.array(z.number().int().positive()).min(1).max(200),status:z.enum(['received','in_progress','done','not_doing']),reply:z.string().trim().max(1000).default('')}),
  z.object({action:z.literal('voice-round-open'),code:z.enum(['O1','G2','M1','M3'])}),
  z.object({action:z.literal('voice-round-close'),code:z.enum(['O1','G2','M1','M3'])}),
+ z.object({action:z.literal('route-map'),points:z.array(z.object({lat:z.number().min(-90).max(90),lng:z.number().min(-180).max(180),label:z.string().max(4)})).min(2).max(25)}),
  z.object({action:z.literal('attendance-fix-decide'),id:z.number().int().positive(),decision:z.enum(['approve','reject']),note:z.string().trim().max(500).default('')}),
 ]);
 export default async function handler(req:VercelRequest,res:VercelResponse){
@@ -61,6 +62,7 @@ export default async function handler(req:VercelRequest,res:VercelResponse){
    const p=schema.safeParse(req.body);if(!p.success)return json(res,422,{error:'Check the details and try again.'});
    const {action,...rest}=p.data;
    if(p.data.action==='travel-place')return json(res,200,{ok:true,places:await findPlaces(p.data.query)});
+   if(p.data.action==='route-map')return json(res,200,{ok:true,image:await routeImage(p.data.points)});
    const body=p.data.action==='travel-decide'?{id:p.data.id,action:p.data.decision,note:p.data.note}:p.data.action==='travel-mark'?{id:p.data.id,action:p.data.mark}:p.data.action==='attendance-fix-decide'?{id:p.data.id,action:p.data.decision,note:p.data.note}:rest;
    out=await dashboardCall(req,action,{body});
   }
