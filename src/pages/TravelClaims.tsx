@@ -6,7 +6,7 @@ import {useLanguage} from '@/hooks/useLanguage';
 import {currentPosition,findPlaces,loadTravel,money,prepareFile,readReceipt,receiptUrl,travelAction,TravelError,type Fix,type Place,type ReceiptKind,type ReceiptRead,type TravelState,type TripDetail,type TripStatus,type TripSummary,type TravelMode,flagLabel,modeName,monthSummary,perKm,statusLabel} from '@/lib/travel';
 
 import type {T} from '@/lib/travel';
-import {bankEn,banks} from '@/lib/banks';
+import {KBANK,accountText,bankEn} from '@/lib/banks';
 type Run=(fn:()=>Promise<TravelState>)=>Promise<void>;
 const card='rounded-3xl border border-slate-100 bg-white p-5 shadow-md shadow-slate-200/60';
 const input='w-full rounded-2xl border border-slate-200 bg-slate-50/70 px-4 py-3 text-[15px] text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-sky-500';
@@ -246,10 +246,10 @@ function Guide({state,text,onClose}:{state:TravelState|null;text:T;onClose:()=>v
 
 function PayeeForm({state,text,run,onDone}:{state:TravelState;text:T;run:Run;onDone?:()=>void}){
  const p=state.payee;
- const [v,setV]=useState({nameTh:p?.nameTh??'',nameEn:p?.nameEn??'',position:p?.position??'',idNo:p?.idNo??'',bank:p?.bank??'',account:p?.account??''});
+ const [v,setV]=useState({nameTh:p?.nameTh??'',nameEn:p?.nameEn??'',position:p?.position??'',idNo:p?.idNo??'',bank:KBANK,account:p?.account??''});
  const set=(k:keyof typeof v)=>(e:{target:{value:string}})=>setV(x=>({...x,[k]:e.target.value}));
- const idOk=v.idNo.replace(/\D/g,'').length===13,acctOk=/^\d{10,15}$/.test(v.account.replace(/\D/g,''));
- const missing=[v.nameTh.trim().length<2&&text('Thai name','ชื่อภาษาไทย'),v.nameEn.trim().length<2&&text('English name','ชื่อภาษาอังกฤษ'),v.position.trim().length<2&&text('position','ตำแหน่ง'),!idOk&&text('ID card number','เลขบัตรประชาชน'),!v.bank&&text('bank','ธนาคาร'),!acctOk&&text('account number','เลขที่บัญชี')].filter(Boolean) as string[];
+ const idOk=v.idNo.replace(/\D/g,'').length===13,acctOk=/^\d{10}$/.test(v.account.replace(/\D/g,''));
+ const missing=[v.nameTh.trim().length<2&&text('Thai name','ชื่อภาษาไทย'),v.nameEn.trim().length<2&&text('English name','ชื่อภาษาอังกฤษ'),v.position.trim().length<2&&text('position','ตำแหน่ง'),!idOk&&text('ID card number','เลขบัตรประชาชน'),!acctOk&&text('account number','เลขที่บัญชี')].filter(Boolean) as string[];
  const ok=missing.length===0;
  return <section className={card+' space-y-4'}>
   <div className="flex items-start gap-3"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-sky-50 text-sky-600"><Landmark className="h-5 w-5"/></span><div><h2 className="font-bold text-slate-900">{text('Your payment details','ข้อมูลสำหรับรับเงิน')}</h2><p className="text-sm text-slate-500">{text('Fill this in once. Accounting uses it on your reimbursement form and to transfer your money.','กรอกครั้งเดียว บัญชีจะใช้ในใบขอเบิกและโอนเงินให้คุณ')}</p></div></div>
@@ -257,8 +257,8 @@ function PayeeForm({state,text,run,onDone}:{state:TravelState;text:T;run:Run;onD
   <label className="block"><span className={label}>{text('Full name in English','ชื่อ-นามสกุล (ภาษาอังกฤษ)')}</span><input className={input} value={v.nameEn} onChange={set('nameEn')}/></label>
   <label className="block"><span className={label}>{text('Position','ตำแหน่ง')}</span><input className={input} value={v.position} onChange={set('position')} placeholder={text('e.g. Sales Executive','เช่น Sales Executive')}/></label>
   <label className="block"><span className={label}>{text('ID card number (13 digits)','เลขบัตรประชาชน (13 หลัก)')}</span><input className={input} value={v.idNo} onChange={set('idNo')} inputMode="numeric" maxLength={17}/>{v.idNo&&!idOk&&<span className="mt-1 block text-xs text-rose-600">{text('Needs 13 digits.','ต้องมี 13 หลัก')}</span>}</label>
-  <label className="block"><span className={label}>{text('Bank','ธนาคาร')}</span><select className={input} value={v.bank} onChange={set('bank')}><option value="">{text('Choose your bank','เลือกธนาคาร')}</option>{banks.map(([b,en])=><option key={b} value={b}>{text(en,b)}</option>)}</select></label>
-  <label className="block"><span className={label}>{text('Account number','เลขที่บัญชี')}</span><input className={input} value={v.account} onChange={set('account')} inputMode="numeric" maxLength={20}/>{v.account&&!acctOk&&<span className="mt-1 block text-xs text-rose-600">{text('Use 10 to 15 digits.','ใช้ 10 ถึง 15 หลัก')}</span>}</label>
+  <div><span className={label}>{text('Bank','ธนาคาร')}</span><div className="flex items-center gap-3 rounded-2xl bg-emerald-50 p-3 ring-1 ring-emerald-200"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#138f2d] text-sm font-extrabold text-white">K</span><div><p className="font-bold text-emerald-900">{text('Kasikorn Bank (KBank)','ธนาคารกสิกรไทย')}</p><p className="text-xs text-emerald-800">{text('Transfers go to KBank accounts only.','โอนเข้าบัญชีกสิกรไทยเท่านั้น')}</p></div></div></div>
+  <label className="block"><span className={label}>{text('KBank account number (10 digits)','เลขที่บัญชีกสิกรไทย (10 หลัก)')}</span><input className={input} value={v.account} onChange={set('account')} inputMode="numeric" maxLength={13}/>{v.account&&!acctOk&&<span className="mt-1 block text-xs text-rose-600">{text('KBank account numbers have 10 digits.','เลขบัญชีกสิกรไทยมี 10 หลัก')}</span>}{acctOk&&<span className="mt-1 block text-xs text-emerald-700">{accountText(v.account)}</span>}</label>
   <p className="flex items-start gap-2 rounded-2xl bg-slate-50 p-3 text-xs text-slate-500"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600"/>{text('Only you, HR and accounting can see these details.','เฉพาะคุณ HR และฝ่ายบัญชีเท่านั้นที่เห็นข้อมูลนี้')}</p>
   <button type="button" disabled={!ok} className={primary} onClick={()=>void run(async()=>{const s=await travelAction('payee-save',v);onDone?.();return s;})}><Check className="h-5 w-5"/>{text('Save','บันทึก')}</button>
   {!ok&&<p className="-mt-2 text-center text-xs text-slate-500">{text('Still needed: ','ยังขาด: ')}{missing.join(', ')}</p>}

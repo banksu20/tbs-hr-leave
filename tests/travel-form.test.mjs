@@ -4,6 +4,7 @@ await db.exec(readFileSync('tests/employee-cancellation.test.mjs','utf8').match(
 const files=JSON.parse(readFileSync('tests/leave-policy.test.mjs','utf8').match(/const files=(\[.*?\]);/s)[1].replaceAll("'",'"'));
 const later=readdirSync('n8n/sql').filter(f=>/^0(4[3-9]|[5-9]\d)_/.test(f)).sort().map(f=>f.replace('.sql',''));
 for(const f of [...files,...later])await db.exec(readFileSync('n8n/sql/'+f+'.sql','utf8'));
+await db.exec(readFileSync('n8n/sql/104_kbank_only.sql','utf8'));
 const dash=async(operation,body={},token='a')=>(await q('SELECT tbs_dashboard_auth($1::jsonb) r',[JSON.stringify({operation,sessionHash:token.repeat(64),body})]))[0].r;
 const emp=async(operation,payload)=>(await q('SELECT tbs_cancellation($1,$2::jsonb) r',[operation,JSON.stringify(payload)]))[0].r;
 const S='U'+'7'.repeat(32);
@@ -28,6 +29,8 @@ test('staff must add payment details once before their first trip',async()=>{
  assert.equal((await emp('travel-start',{accountId:S,purpose:'deal',mode:'car',startFrom:'office',clientName:'X',destLat:13.8,destLng:100.6,appointment:'14:00'})).error,'Add your payment details first.');
  assert.equal((await emp('travel-payee-save',{...payee,accountId:S,idNo:'123'})).statusCode,422);
  assert.equal((await emp('travel-payee-save',{...payee,accountId:S,account:'12'})).statusCode,422);
+ assert.equal((await emp('travel-payee-save',{...payee,accountId:S,bank:'กรุงเทพ'})).statusCode,422);
+ assert.equal((await emp('travel-payee-save',{...payee,accountId:S,account:'123-4-56789-012'})).statusCode,422);
  st=await emp('travel-payee-save',{...payee,accountId:S});
  assert.equal(st.ok,true);assert.equal(st.payee.idNo,'1102002406941');assert.equal(st.payee.account,'0411644286');
  assert.notEqual((await emp('travel-start',{accountId:S,purpose:'deal',mode:'car',startFrom:'office',clientName:'X',destLat:13.8,destLng:100.6,appointment:'14:00'})).error,'Add your payment details first.');
