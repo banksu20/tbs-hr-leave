@@ -52,6 +52,12 @@ test('an office trip records legs, receipts and goes straight to accounting',asy
  st=await emp('travel-receipt-add',{accountId:S,tripId:trip.id,kind:'toll',mime:'image/png',content:img,amount:'50',readAmount:'50'});
  st=await emp('travel-receipt-add',{accountId:S,tripId:trip.id,kind:'parking',mime:'image/jpeg',content:Buffer.from('fake-parking-image').toString('base64'),amount:'40',readAmount:'30'});
  const [toll,park]=st.trip.receipts;
+ await db.exec(readFileSync('n8n/sql/105_keep_removed_receipts.sql','utf8'));
+ st=await emp('travel-receipt-add',{accountId:S,tripId:trip.id,kind:'other',mime:'image/png',content:img,amount:'9',readAmount:'9'});
+ const extra=st.trip.receipts.find(r=>r.amount==9||r.amount==='9');
+ st=await emp('travel-receipt-remove',{accountId:S,tripId:trip.id,receiptId:extra.id});
+ assert.equal(st.trip.receipts.length,2);
+ assert.equal((await q('SELECT count(*)::int n FROM tbs_trip_receipts_removed WHERE id=$1 AND content IS NOT NULL',[extra.id]))[0].n,1);
  assert.equal(toll.edited,false);assert.equal(park.edited,true);assert.equal(park.needsOriginal,true);
  assert.equal((await emp('travel-receipt-image',{accountId:O,receiptId:toll.id})).statusCode,404);
  assert.equal((await emp('travel-receipt-image',{accountId:S,receiptId:toll.id})).content,img);
