@@ -17,7 +17,7 @@ export default function CancellationRequests({cohort="employee"}:{cohort?:"emplo
   <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1"><h2 className="text-lg font-bold">{dt("Leave cancellations")}</h2><span className="text-sm rounded-full px-2.5 py-0.5 bg-amber-100 text-amber-900">{dt("{0} waiting",[query.data?.length??0])}</span></div>
   <p className="text-sm text-slate-600">{dt("Approving removes only the listed dates and restores the balance. Rejecting keeps the original leave.")}</p>
   {query.isLoading&&<p>{dt("Loading…")}</p>}{query.error&&<p role="alert" className="text-red-700">{query.error.message} <button className="underline" onClick={()=>query.refetch()}>{dt("Retry")}</button></p>}
-  {query.data?.map(r=><article key={r.id} className="rounded-xl border bg-white p-4 space-y-3">
+  {query.data?.map(r=><article key={r.id} className="rounded-3xl bg-white p-4 space-y-3 shadow-sm ring-1 ring-slate-100">
    <div className="flex flex-wrap items-center gap-3">
     <div className="min-w-0 flex-1"><h3 className="font-semibold truncate">{r.name}</h3><p className="text-sm text-slate-500">{r.displayCode??`TBS-${String(r.code).padStart(3,'0')}`} · {dt("Leave #")}{r.request_id}</p></div>
     <span className="text-sm font-medium">{dt(r.type)} · {r.daysPerDate*r.dates.length===1?dt("1 day total"):dt("{0} days total",[Math.round(r.daysPerDate*r.dates.length*100)/100])}{r.period?` · ${dt(r.period)}`:''}</span>

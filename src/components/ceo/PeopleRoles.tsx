@@ -3,6 +3,8 @@ import {Loader2,Pencil,Plus,Search,X} from 'lucide-react';
 import {useDashboardText} from '@/hooks/useDashboardText';
 import PeopleAlerts from './PeopleAlerts';
 import {loadPeople,savePerson,type HrPerson,type HrRole} from '@/lib/hrAdmin';
+import PageHero from './PageHero';
+import {Network} from 'lucide-react';
 
 const levels=[['','Not set'],['operational','Operational'],['manager','Manager'],['c_level','C-level']] as const;
 type Draft={userId:string;careerLevel:string;managerId:string;roles:HrRole[];workEmail:string};
@@ -19,9 +21,9 @@ export default function PeopleRoles(){
  const submit=async()=>{if(!draft||!valid)return;setBusy(true);setError('');try{setPeople(await savePerson({...draft,workEmail:draft.workEmail.trim(),roles:draft.roles.map(r=>({role:r.role.trim(),timeShare:Number(r.timeShare)}))}));setDraft(null);setSaves(n=>n+1);}catch(e){setError((e as Error).message);}finally{setBusy(false);}};
  const field='rounded-lg border border-slate-200 p-2 text-sm focus:outline-hidden focus:ring-2 focus:ring-cyan-500';
  return <section className="space-y-4">
-  <div><h2 className="text-xl font-bold">{dt('Roles & career levels')}</h2><p className="text-sm text-slate-500">{dt('One person can hold several roles. Time shares must add up to 100%.')}</p></div>
+  <PageHero title={dt('Roles & career levels')} icon={Network} tone="cyan" subtitle={dt('One person can hold several roles. Time shares must add up to 100%.')}/>
   <PeopleAlerts refresh={saves}/>
-  <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3"><Search className="h-4 w-4 text-slate-400"/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder={dt('Search')} aria-label={dt('Search')} className="w-full py-2.5 text-sm outline-hidden"/></label>
+  <label className="rounded-3xl flex items-center gap-2 bg-white px-3 shadow-sm ring-1 ring-slate-100"><Search className="h-4 w-4 text-slate-400"/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder={dt('Search')} aria-label={dt('Search')} className="w-full py-2.5 text-sm outline-hidden"/></label>
   {error&&<p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
   {people===null&&!error&&<p className="flex items-center gap-2 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin"/>{dt('Loading…')}</p>}
   <div className="space-y-2">{shown.map(p=>{const editing=draft?.userId===p.id;return <article key={p.id} className={`rounded-2xl border bg-white p-4 shadow-xs ${editing?'border-cyan-300':'border-slate-200'}`}>

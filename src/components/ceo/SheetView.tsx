@@ -39,7 +39,7 @@ export default function SheetView({ employees, year, compact, onToggleCompact, h
 
   if (employees.length === 0) {
     return (
-      <div className="bg-white border border-slate-200 rounded-xl p-12 text-center text-slate-400 font-medium italic">
+      <div className="rounded-3xl bg-white p-12 text-center text-slate-400 font-medium italic shadow-sm ring-1 ring-slate-100">
          {dt("No matching employee records found.")} </div>
     );
   }

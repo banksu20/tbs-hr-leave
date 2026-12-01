@@ -22,6 +22,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { Employee, LeaveRecord } from "@/data/mockEmployees";
 import DashboardHeader from "@/components/ceo/DashboardHeader";
+import PageHero from "@/components/ceo/PageHero";
 import type { ReactNode } from "react";
 
 import SheetView from "@/components/ceo/SheetView";
@@ -395,18 +396,18 @@ export default function CeoDashboard({navigation, account}: {navigation?: ReactN
           onRetry={() => refetchEmployees()}
         />
 
-        {/* 3. Main Master Executive Datatable Container */}
-        <details className="mb-2 rounded-lg border border-sky-100 bg-sky-50 px-3 py-1 text-xs text-slate-700">
+        <div className="my-3"><PageHero title={dt("Full-time leave")} icon={Users} tone="cyan" subtitle={dt("Leave, allowances and approvals for full-time staff")} stats={[[dt("Staff"),activeEmployees.length],[dt("Waiting for you"),pendingRequestCount,pendingRequestCount>0],[dt("On leave today"),onLeaveToday.length],[dt("Departments"),Math.max(departments.length - 1, 0)]]}/></div>
+        <details className="mb-3 rounded-2xl bg-white px-4 py-2 text-xs text-slate-700 shadow-sm ring-1 ring-slate-100">
           <summary className="font-semibold text-slate-900 cursor-pointer">{dt("Using this dashboard")}</summary>
           <p className="mt-1">{dt("Use this dashboard for approvals, employee details and leave allowances. Overview, Roster and Sheet share the same saved records. Download CSV or PDF copies when you need a report.")}</p>
           <p className="mt-1 text-xs text-slate-600">{dt("Approve requests here or through LINE. Refresh records to see the latest decisions. Existing Google Sheets connections remain in place during the transition.")}</p>
         </details>
-        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-xs">
+        <div className="rounded-3xl bg-white shadow-sm ring-1 ring-slate-100 overflow-hidden">
           
           {/* Department filter and navigation toolbar */}
-          <div className="px-3 py-2 bg-slate-900 border-b border-slate-800 flex flex-col md:flex-row items-start md:items-center justify-between gap-2 flex-wrap">
-            <label className="flex items-center gap-2 text-xs font-bold text-slate-300 shrink-0 md:order-last">
-               {dt("Department")} <select aria-label={dt("Department filter")} value={selectedDept} onChange={e => setSelectedDept(e.target.value)} className="rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 max-w-[220px]">
+          <div className="px-4 py-3 bg-slate-50 border-b border-slate-100 flex flex-col md:flex-row items-start md:items-center justify-between gap-2 flex-wrap">
+            <label className="flex items-center gap-2 text-xs font-bold text-slate-500 shrink-0 md:order-last">
+               {dt("Department")} <select aria-label={dt("Department filter")} value={selectedDept} onChange={e => setSelectedDept(e.target.value)} className="rounded-full border border-slate-200 bg-white text-slate-900 px-3 py-2 max-w-[220px] font-semibold">
                 {departments.map(dept => <option key={dept} value={dept}>{dept === "All" ? dt("All departments") : dept === "AI Engineering" ? "AI" : dept} ({dept === "All" ? activeEmployees.length : activeEmployees.filter(e => e.department === dept).length})</option>)}
               </select>
             </label>
@@ -420,7 +421,7 @@ export default function CeoDashboard({navigation, account}: {navigation?: ReactN
                   ["sheet", dt("Sheet"), FileSpreadsheet],
                 ] as const).map(([id, label, Icon]) => (
                   <button key={id} type="button" aria-pressed={viewMode === id} onClick={() => setViewMode(id)}
-                    className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold whitespace-nowrap transition-colors ${viewMode === id ? "bg-[#00B5E2] text-white" : "text-slate-300 hover:bg-slate-800 hover:text-white"}`}>
+                    className={`flex items-center gap-2 rounded-full px-4 py-2 text-sm font-bold whitespace-nowrap transition-colors ${viewMode === id ? "bg-slate-900 text-white shadow-sm" : "text-slate-600 hover:bg-white hover:text-slate-900"}`}>
                     <Icon className="hidden h-4 w-4 sm:block" aria-hidden="true" />{label}
                     {id === "pending" && pendingRequestCount > 0 && <span className="inline-flex min-w-5 h-5 items-center justify-center rounded-full bg-red-500 px-1.5 text-[11px] font-bold leading-none text-white">{pendingRequestCount}</span>}
                   </button>
@@ -436,7 +437,7 @@ export default function CeoDashboard({navigation, account}: {navigation?: ReactN
                   return <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <button type="button" aria-label={current ? dt("More views: {0}", [current[1]]) : dt("More views")}
-                        className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold whitespace-nowrap transition-colors ${current ? "bg-[#00B5E2] text-white" : "text-slate-300 hover:bg-slate-800 hover:text-white"}`}>
+                        className={`flex items-center gap-2 rounded-full px-4 py-2 text-sm font-bold whitespace-nowrap transition-colors ${current ? "bg-slate-900 text-white shadow-sm" : "text-slate-600 hover:bg-white hover:text-slate-900"}`}>
                         {current ? current[1] : dt("More")}<ChevronDown className="h-4 w-4" aria-hidden="true" />
                       </button>
                     </DropdownMenuTrigger>

@@ -6,13 +6,14 @@ import type {Supervisor} from './supervisorLabel';
 import {formatSheetDate} from './leaveSheetUtils';
 import {useEffect,useState} from 'react';
 import {useQueryClient} from '@tanstack/react-query';
-import {RotateCw} from 'lucide-react';
+import {RotateCw,UserPlus} from 'lucide-react';
+import PageHero from './PageHero';
 import PersonAvatar from './PersonAvatar';
 
 type Registration={user_id:string;first_name:string;last_name:string;nickname?:string|null;department:string;employment_type:'intern'|'employee';created_at?:string|null;picture_url?:string|null};
 const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Bangkok'}).format(new Date());
 
-export default function RegistrationReview(){
+export default function RegistrationReview({hero=false}:{hero?:boolean}={}){
  const dt=useDashboardText(),{language}=useLanguage(),client=useQueryClient();
  const [rows,setRows]=useState<Registration[]>([]),[selected,setSelected]=useState<string|null>(null),[start,setStart]=useState(''),[end,setEnd]=useState(''),[error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true);
  const [supervisors,setSupervisors]=useState<Supervisor[]>([]),[chosen,setChosen]=useState<string[]>([]);
@@ -38,8 +39,9 @@ export default function RegistrationReview(){
   }catch(e){setError((e as Error).message);}finally{setBusy(false);}
  };
  return <section className="space-y-3">
+  {hero&&<PageHero title={dt("Registrations")} icon={UserPlus} tone="violet" subtitle={dt("New interns waiting for HR to check")} stats={[[dt("Waiting"),rows.length,rows.length>0]]}/>}
   <div className="flex flex-wrap items-center gap-3">
-   <h2 className="font-bold text-xl">{dt("Registrations")}</h2>
+   {!hero&&<h2 className="font-bold text-xl">{dt("Registrations")}</h2>}
    <span className={`text-sm rounded-full px-2.5 py-0.5 ${rows.length?'bg-amber-100 text-amber-900':'bg-slate-100 text-slate-600'}`}>{dt("{0} waiting",[rows.length])}</span>
    <button type="button" onClick={refresh} className="ml-auto inline-flex items-center gap-2 border rounded-lg px-3 py-2 text-sm bg-white hover:bg-slate-50"><RotateCw className={`w-4 h-4 ${loading?'animate-spin':''}`} aria-hidden/>{dt("Refresh")}</button>
   </div>
@@ -61,7 +63,7 @@ export default function RegistrationReview(){
     </div>
     {active&&<form className="border-t bg-slate-50/60 p-4 space-y-4" onSubmit={e=>{e.preventDefault();void activate(r);}}>
      <div className={`grid gap-4 ${intern?'lg:grid-cols-2':''}`}>
-      <div className="border rounded-xl bg-white p-4 space-y-3">
+      <div className="rounded-3xl bg-white p-4 space-y-3 shadow-sm ring-1 ring-slate-100">
        <h4 className="font-semibold">{intern?dt("Internship dates & allowances"):dt("Start date")}</h4>
        <div className="flex flex-wrap gap-3">
         <label className="text-sm">{dt("Start date")}<input required type="date" className="block border rounded-lg p-2 mt-1" value={start} onInput={e=>setStart(e.currentTarget.value)}/></label>
@@ -69,7 +71,7 @@ export default function RegistrationReview(){
        </div>
        {intern?<InternAllowanceSummary start={start} end={end}/>:<p className="text-sm text-slate-500">{dt("Set the annual allowance in the roster after activation.")}</p>}
       </div>
-      {intern&&<div className="border rounded-xl bg-white p-4 space-y-3">
+      {intern&&<div className="rounded-3xl bg-white p-4 space-y-3 shadow-sm ring-1 ring-slate-100">
        <h4 className="font-semibold">{dt("Supervisors")}</h4>
        <SupervisorPicker supervisors={supervisors} chosen={chosen} disabled={busy} onChange={setChosen}/>
        <p className="text-xs text-slate-500">{dt("Supervisors are notified in LINE when this intern requests leave. HR and the CEO still decide.")}</p>

@@ -53,7 +53,7 @@ export interface OverviewDashboardProps {
 
 function Card({ title, children, hint }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
-    <section className="bg-white rounded-xl border border-slate-200 shadow-xs p-3">
+    <section className="rounded-3xl bg-white p-3 shadow-sm ring-1 ring-slate-100">
       <div className="mb-1.5">
         <h3 className="text-sm font-extrabold text-slate-900">{title}</h3>
         {hint && <p className="text-[11px] font-semibold text-slate-400 mt-0.5">{hint}</p>}
@@ -87,7 +87,7 @@ function StatTile({
   } as const;
 
   return (
-    <div className="bg-white px-3 py-2 rounded-xl border border-slate-200 shadow-xs flex items-start justify-between gap-3">
+    <div className="rounded-3xl bg-white px-3 py-2 flex items-start justify-between gap-3 shadow-sm ring-1 ring-slate-100">
       <div className="min-w-0">
         <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">{dt(label)}</p>
         <p className="text-2xl font-extrabold text-slate-900 mt-0.5">

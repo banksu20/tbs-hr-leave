@@ -16,7 +16,7 @@ test('holiday edits remain in the form until explicit refresh and year changes f
   assert.equal(view.root.findByProps({'aria-label':'Holiday 1 English name'}).props.value,'Draft name');
   await act(async()=>view.root.findByProps({'aria-label':'Calendar year'}).props.onChange({target:{value:'2027'}}));
   assert.equal(reads.length,2);assert.match(reads[1],/year=2027$/);
-  await act(async()=>view.root.findAllByType('button').find(b=>b.props.children==='Refresh').props.onClick());
+  await act(async()=>view.root.findAllByType('button').find(b=>[].concat(b.props.children).includes('Refresh')).props.onClick());
   assert.equal(reads.length,3);
  } finally {view?.unmount();global.fetch=oldFetch;}
 });

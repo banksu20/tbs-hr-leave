@@ -2,6 +2,8 @@ import {useEffect,useState} from 'react';
 import {Archive,FileText,Loader2,Pencil,Plus,RotateCcw} from 'lucide-react';
 import {useDashboardText} from '@/hooks/useDashboardText';
 import {loadSops,saveSop,setSopActive,type HrSop} from '@/lib/hrAdmin';
+import PageHero from './PageHero';
+import {BookOpen} from 'lucide-react';
 
 type Draft={id?:number;version?:number;titleEn:string;titleTh:string;body:string;bodyEn:string;notify:boolean};
 const empty:Draft={titleEn:'',titleTh:'',body:'',bodyEn:'',notify:true};
@@ -19,13 +21,10 @@ export default function SopManager(){
  const total=(s:HrSop)=>s.accepted+s.missing.length;
  const field='mt-1 w-full rounded-xl border border-slate-200 p-3 text-sm focus:outline-hidden focus:ring-2 focus:ring-cyan-500';
  return <section className="space-y-4">
-  <div className="flex flex-wrap items-end justify-between gap-3">
-   <div><h2 className="text-xl font-bold">{dt('Company SOPs')}</h2><p className="text-sm text-slate-500">{dt('Everyone reads and accepts these in LINE. Editing a document asks everyone to accept it again.')}</p></div>
-   {!draft&&<button type="button" onClick={()=>{setDraft({...empty});setNotice('');}} className="flex items-center gap-2 rounded-xl bg-cyan-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-cyan-700"><Plus className="h-4 w-4"/>{dt('New SOP')}</button>}
-  </div>
+  <PageHero title={dt('Company SOPs')} icon={BookOpen} tone="emerald" subtitle={dt('Everyone reads and accepts these in LINE. Editing a document asks everyone to accept it again.')} action={!draft&&<button type="button" onClick={()=>{setDraft({...empty});setNotice('');}} className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-bold text-emerald-700 shadow-sm hover:bg-emerald-50"><Plus className="h-4 w-4"/>{dt('New SOP')}</button>}/>
   {error&&<p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
   {notice&&<p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}
-  {draft&&<form className="space-y-3 rounded-2xl border border-cyan-200 bg-white p-5 shadow-xs" onSubmit={e=>{e.preventDefault();void submit();}}>
+  {draft&&<form className="rounded-3xl space-y-3 border-cyan-200 bg-white p-5 shadow-sm ring-1 ring-slate-100" onSubmit={e=>{e.preventDefault();void submit();}}>
    <div className="grid gap-3 sm:grid-cols-2">
     <label className="block text-sm font-medium">{dt('Title (English)')}<input required maxLength={120} value={draft.titleEn} onChange={e=>setDraft({...draft,titleEn:e.target.value})} className={field}/></label>
     <label className="block text-sm font-medium">{dt('Title (Thai)')}<input maxLength={120} value={draft.titleTh} onChange={e=>setDraft({...draft,titleTh:e.target.value})} className={field}/></label>

@@ -30,7 +30,7 @@ export default function ChangeHistory({employees,cohort='employee'}: {employees:
   const undo=useMutation({mutationFn:(event:ChangeEvent)=>restoreLeave(event.recordId,event.id),onSuccess:async()=>{
     toast.success(dt("Cancellation undone")); await Promise.all([client.invalidateQueries({queryKey:['history']}),client.invalidateQueries({queryKey:['employees']})]);
   },onError:(error)=>toast.error(error.message)});
-  return <section className="bg-white rounded-xl border p-4 space-y-4">
+  return <section className="rounded-3xl bg-white p-4 space-y-4 shadow-sm ring-1 ring-slate-100">
     <div className="flex flex-wrap items-center gap-3"><h2 className="text-lg font-bold">{dt("Change history")}</h2>
       <label>{dt("Employee")} <select className="border rounded p-2" value={userId} onChange={e=>setUserId(e.target.value)}><option value="">{dt("All employees")}</option>{employees.map(e=><option key={e.id} value={e.id}>{e.name} · {e.empCode}</option>)}</select></label>
       <Button variant="outline" disabled={history.isFetching} onClick={()=>history.refetch()}>{dt("Refresh")}</Button>

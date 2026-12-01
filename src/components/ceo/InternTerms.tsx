@@ -15,7 +15,7 @@ export default function InternTerms({userId,startDate,endDate,supervisors,superv
  const saveDates=async(e:React.FormEvent)=>{e.preventDefault();setBusy(true);setError('');setSaved(false);try{await post({userId,startDate:start,endDate:end});setSaved(true);await client.invalidateQueries({queryKey:['intern-terms']});await client.invalidateQueries({queryKey:['employees']});}catch(err){setError((err as Error).message);}finally{setBusy(false);}};
  const saveSupervisors=async(next:string[])=>{setSupervisorState('saving');setError('');try{await post({userId,supervisorIds:next});setChosen(next);setSupervisorState('saved');await client.invalidateQueries({queryKey:['intern-terms']});}catch(err){setSupervisorState('');setError((err as Error).message);}};
  return <div className="grid gap-4 lg:grid-cols-2">
-  <form className="border rounded-xl p-4 space-y-3" onSubmit={saveDates}>
+  <form className="rounded-3xl bg-white p-4 space-y-3 shadow-sm ring-1 ring-slate-100" onSubmit={saveDates}>
    <h3 className="font-semibold">{dt("Internship dates & allowances")}</h3>
    <div className="flex flex-wrap gap-3">
     <label className="text-sm">{dt("Start")}<input type="date" required className="block border rounded-lg p-2 mt-1" value={start} onInput={e=>setStart(e.currentTarget.value)}/></label>
@@ -27,7 +27,7 @@ export default function InternTerms({userId,startDate,endDate,supervisors,superv
     {saved&&<span className="text-emerald-700 text-sm">{dt("Saved")}</span>}
    </div>
   </form>
-  <div className="border rounded-xl p-4 space-y-3">
+  <div className="rounded-3xl bg-white p-4 space-y-3 shadow-sm ring-1 ring-slate-100">
    <h3 className="font-semibold">{dt("Supervisors")}</h3>
    <SupervisorPicker supervisors={supervisors} chosen={chosen} disabled={supervisorState==='saving'} onChange={next=>void saveSupervisors(next)}/>
    <p className="text-xs text-slate-500">{dt("Supervisors are notified in LINE when this intern requests leave. HR and the CEO still decide.")}</p>

@@ -9,8 +9,9 @@ import {supervisorLabel,type Supervisor} from './supervisorLabel';
 import LeaveEvidence from '../LeaveEvidence';
 import type {Employee,LeaveRecord} from '@/data/mockEmployees';
 import PersonAvatar from './PersonAvatar';
+import InternAllowances from './InternAllowances';
 
-export type InternTermRow={user_id:string;months:number;start_date:string;end_date:string;universityApproved?:number;internshipBalances?:{type:string;total:number;approved:number;pending:number}[]};
+export type InternTermRow={user_id:string;months:number;start_date:string;end_date:string;annual_total?:number|null;sick_total?:number|null;personal_total?:number|null;universityApproved?:number;internshipBalances?:{type:string;total:number;approved:number;pending:number}[]};
 export type InternTimeline={progress:number;daysToStart:number;daysToEnd:number};
 
 const statusTone:Record<string,string>={Approved:'bg-emerald-50 text-emerald-800 border-emerald-200',Pending:'bg-amber-50 text-amber-800 border-amber-200',Rejected:'bg-red-50 text-red-800 border-red-200'};
@@ -60,7 +61,8 @@ export default function ManageInternCard({employee,term,timeline,pending,supervi
   </button>
   {open&&<div className="border-t bg-slate-50/60 p-4 space-y-4">
    <InternTerms userId={employee.id} startDate={term?.start_date} endDate={term?.end_date} supervisors={supervisors} supervisorIds={supervisorIds}/>
-   <div className="border rounded-xl bg-white overflow-hidden">
+   <InternAllowances userId={employee.id} term={term}/>
+   <div className="rounded-3xl bg-white overflow-hidden shadow-sm ring-1 ring-slate-100">
     <h3 className="font-semibold p-4 pb-2">{dt("Leave this year")}</h3>
     {leaves.length?<div className="overflow-x-auto"><table className="w-full text-sm text-left">
      <thead className="bg-slate-50 text-slate-600"><tr><th className="p-3 font-medium">{dt("Leave date")}</th><th className="p-3 font-medium">{dt("Type")}</th><th className="p-3 font-medium">{dt("Days")}</th><th className="p-3 font-medium">{dt("Status")}</th><th className="p-3 font-medium">{dt("Reason")}</th><th className="p-3"/></tr></thead>

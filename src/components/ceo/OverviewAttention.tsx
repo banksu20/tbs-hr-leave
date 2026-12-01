@@ -9,7 +9,7 @@ const shortName=(employee:Employee)=>employee.nickname||employee.name.split(' ')
 const plusDays=(date:string,days:number)=>new Date(Date.parse(date+'T00:00:00Z')+days*86400000).toISOString().slice(0,10);
 
 function Panel({title,count,children}:{title:string;count:number;children:React.ReactNode}){
- return <section className="bg-white rounded-xl border border-slate-200 shadow-xs p-4 min-w-0">
+ return <section className="rounded-3xl bg-white p-4 min-w-0 shadow-sm ring-1 ring-slate-100">
   <div className="flex items-center gap-2 mb-3"><h3 className="font-bold text-slate-900">{title}</h3><span className={`text-xs rounded-full px-2 py-0.5 ${count?'bg-amber-100 text-amber-900':'bg-slate-100 text-slate-500'}`}>{count}</span></div>
   {children}
  </section>;

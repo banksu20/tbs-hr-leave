@@ -12,6 +12,7 @@ import EditableCell from "./EditableCell";
 export interface QuotaEdit {
   annualTotal?: number;
   personalTotal?: number;
+  sickTotal?: number;
   carriedOver?: number;
   note?: string;
 }
@@ -65,7 +66,7 @@ export default function ManageRoster({
           <p className="text-[11px] font-semibold text-slate-400">
             {variant === "removed"
               ? dt("They keep their leave history. Restore to bring them back.")
-              : onManageIntern ? dt("Open an intern’s sheet or manage their internship") : dt("Click a quota number or note to edit it")}
+              : dt("Click a quota number or note to edit it")}
           </p>
         </div>
 
@@ -80,7 +81,7 @@ export default function ManageRoster({
         </div>
       </div>
 
-      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+      <div className="rounded-3xl bg-white overflow-hidden shadow-sm ring-1 ring-slate-100">
         <div className="overflow-x-auto">
           <table className="mobile-roster w-full text-xs border-collapse">
             <thead className="bg-slate-50">
@@ -142,7 +143,7 @@ export default function ManageRoster({
 
                     {(["annualTotal", "personalTotal", onManageIntern ? "sickTotal" : "carriedOver"] as const).map((field) => (
                       <td data-label={dt(field === "annualTotal" ? "Annual" : field === "personalTotal" ? "Personal" : field === "sickTotal" ? "Sick" : "Carried")} key={field} className="py-1 px-1">
-                        {onManageIntern ? <span className="block text-center font-extrabold text-slate-800">{emp.quotasKnown===false ? "—" : emp.quotas[field] ?? "—"}</span> : <EditableCell
+                        {onManageIntern && emp.quotasKnown===false ? <span className="block text-center font-extrabold text-slate-800">—</span> : <EditableCell
                           gridId={`roster-${emp.id}`}
                           cellId={`c:0:${field === "annualTotal" ? 0 : field === "personalTotal" ? 1 : 2}`}
                           align="center"

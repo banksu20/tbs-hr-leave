@@ -19,7 +19,7 @@ export default function TeamCalendar({employees, year}: {employees: Employee[]; 
   const selected=entries.filter(({l})=>day===null||Number(l.date.slice(8))===day).sort((a,b)=>a.l.date.localeCompare(b.l.date)||a.e.name.localeCompare(b.e.name));
   const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Bangkok'}).format(new Date());
   const changeMonth=(m:number)=>{setMonth(m);setDay(null);};
-  return <section className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+  return <section className="rounded-3xl bg-white overflow-hidden shadow-sm ring-1 ring-slate-100">
     <div className="p-5 border-b space-y-4">
       <div className="flex flex-wrap gap-3 justify-between items-center"><div><h2 className="font-bold text-xl flex gap-2 items-center"><CalendarDays className="text-sky-500"/>{dt("Team calendar")}</h2><p className="text-sm text-slate-500 mt-1">{new Set(entries.map(x=>x.e.id)).size}  {dt("people with leave in")} {dt(MONTH_LABELS[month])}  {dt("· Click a day for details")}</p></div>
         <div className="flex flex-wrap gap-2 items-center">

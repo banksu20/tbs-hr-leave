@@ -54,7 +54,7 @@ export default function PendingRequests({employees,ready,cohort="employee"}: {em
    const alsoOff=employees.filter(other=>other.id!==employee.id&&other.leaves.some(l=>l.status!=='Rejected'&&dates.includes(l.date))).map(other=>other.nickname||other.name.split(' ')[0]);
    const blocked=!ready||!leave.requestId||!leave.requestRevision||decide.isPending;
    const run=(action:'approve'|'reject')=>{if(leave.requestId&&leave.requestRevision)decide.mutate({id:leave.requestId,revision:leave.requestRevision,action,...(action==='reject'?{reason:reasons[reasonKey]}:{})});};
-   return <article className="border rounded-xl bg-white overflow-hidden lg:sticky lg:top-24" aria-live="polite">
+   return <article className="rounded-3xl bg-white overflow-hidden lg:sticky lg:top-24 shadow-sm ring-1 ring-slate-100" aria-live="polite">
     <header className="p-5 flex flex-wrap items-center gap-4 border-b">
      <PersonAvatar name={employee.name} pictureUrl={employee.pictureUrl} className="w-14 h-14 text-lg"/>
      <div className="min-w-0 flex-1">

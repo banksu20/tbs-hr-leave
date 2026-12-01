@@ -8,17 +8,12 @@ import {LEAVE_META,formatSheetDate} from './leaveSheetUtils';
 import type {Employee} from '@/data/mockEmployees';
 import type {QuotaEdit} from './ManageRoster';
 import PersonAvatar from './PersonAvatar';
+import QuotaField from './QuotaField';
 
 export type StaffUsage={type:'sick'|'annual'|'personal';used:number;total:number|null};
 
 const statusTone:Record<string,string>={Approved:'bg-emerald-50 text-emerald-800 border-emerald-200',Pending:'bg-amber-50 text-amber-800 border-amber-200',Rejected:'bg-red-50 text-red-800 border-red-200'};
 
-function QuotaField({label,value,onSave}:{label:string;value:number|null|undefined;onSave:(next:number)=>void}){
- const [draft,setDraft]=useState(value===null||value===undefined?'':String(value));
- useEffect(()=>{setDraft(value===null||value===undefined?'':String(value));},[value]);
- const commit=()=>{const parsed=Number(draft);if(!draft.trim()||Number.isNaN(parsed)||parsed<0){setDraft(value===null||value===undefined?'':String(value));return;}if(parsed!==(value??0))onSave(parsed);};
- return <label className="text-sm text-slate-600">{label}<input type="number" min={0} step={0.5} inputMode="decimal" className="block border rounded-lg p-2 mt-1 w-24 text-slate-900 font-semibold" value={draft} onChange={e=>setDraft(e.target.value)} onBlur={commit} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();e.currentTarget.blur();}}}/></label>;
-}
 
 export default function ManageStaffCard({employee,year,usage,pending,defaultOpen,onQuotaChange,onStartDateChange,onOpenSheet,onRemove}:{employee:Employee;year:string;usage:StaffUsage[];pending:number;defaultOpen:boolean;onQuotaChange:(patch:QuotaEdit)=>void;onStartDateChange:(date:string)=>Promise<unknown>;onOpenSheet:()=>void;onRemove:()=>void}){
  const dt=useDashboardText(),{language}=useLanguage();
@@ -55,18 +50,18 @@ export default function ManageStaffCard({employee,year,usage,pending,defaultOpen
   </button>
   {open&&<div className="border-t bg-slate-50/60 p-4 space-y-4">
    <div className="grid gap-4 lg:grid-cols-2">
-    <div className="border rounded-xl bg-white p-4 space-y-3">
+    <div className="rounded-3xl bg-white p-4 space-y-3 shadow-sm ring-1 ring-slate-100">
      <h3 className="font-semibold">{dt("Allowances for {0}",[year])}</h3>
      {employee.unlimitedLeave?<p className="text-sm font-semibold text-slate-700">{dt("Unlimited")} ∞</p>:<div className="flex flex-wrap gap-3">
       <QuotaField label={dt("Annual")} value={employee.quotas.annualTotal} onSave={annualTotal=>onQuotaChange({annualTotal})}/>
       <QuotaField label={dt("Carried")} value={employee.quotas.carriedOver} onSave={carriedOver=>onQuotaChange({carriedOver})}/>
       <QuotaField label={dt("Personal")} value={employee.quotas.personalTotal} onSave={personalTotal=>onQuotaChange({personalTotal})}/>
-      <div className="text-sm text-slate-600">{dt("Sick")}<p className="border border-transparent p-2 mt-1 font-semibold text-slate-900">{employee.quotas.sickTotal??'—'}</p></div>
+      <QuotaField label={dt("Sick")} value={employee.quotas.sickTotal} onSave={sickTotal=>onQuotaChange({sickTotal})}/>
      </div>}
      <label className="block text-sm text-slate-600">{dt("Quota note")}<input className="block border rounded-lg p-2 mt-1 w-full text-slate-900" placeholder={dt("Add a note")} value={note} onChange={e=>setNote(e.target.value)} onBlur={()=>{if(note!==(employee.quotaNote??''))onQuotaChange({note});}} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();e.currentTarget.blur();}}}/></label>
      <p className="text-xs text-slate-500">{dt("Changes save when you leave a field.")}</p>
     </div>
-    <div className="border rounded-xl bg-white p-4 space-y-3">
+    <div className="rounded-3xl bg-white p-4 space-y-3 shadow-sm ring-1 ring-slate-100">
      <h3 className="font-semibold">{dt("Start date")}</h3>
      <EditableStartDate value={employee.startDate} name={employee.name} onSave={onStartDateChange}/>
      <div className="flex flex-wrap gap-2 pt-2">
@@ -76,7 +71,7 @@ export default function ManageStaffCard({employee,year,usage,pending,defaultOpen
      <p className="text-xs text-slate-500">{dt("Removed staff keep their leave history and can be restored.")}</p>
     </div>
    </div>
-   <div className="border rounded-xl bg-white overflow-hidden">
+   <div className="rounded-3xl bg-white overflow-hidden shadow-sm ring-1 ring-slate-100">
     <h3 className="font-semibold p-4 pb-2">{dt("Leave this year")}</h3>
     {leaves.length?<div className="overflow-x-auto"><table className="w-full text-sm text-left">
      <thead className="bg-slate-50 text-slate-600"><tr><th className="p-3 font-medium">{dt("Leave date")}</th><th className="p-3 font-medium">{dt("Type")}</th><th className="p-3 font-medium">{dt("Days")}</th><th className="p-3 font-medium">{dt("Status")}</th><th className="p-3 font-medium">{dt("Reason")}</th></tr></thead>
