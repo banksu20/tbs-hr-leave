@@ -97,9 +97,9 @@ function AddReceipt({trip,text,run}:{trip:TripDetail;text:T;run:Run}){
  const today=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Bangkok'});
  const wrongType=(k:ReceiptKind)=>(perKm(trip.mode)&&['grab','taxi'].includes(k))||(trip.mode==='grab'&&['taxi','parking'].includes(k))||(trip.mode==='taxi'&&['grab','parking'].includes(k));
  const warnings=[
-  got?.isReceipt===false&&text("This doesn't look like a receipt. If you save it, HR will check the trip.",'รูปนี้ดูไม่ใช่ใบเสร็จ ถ้าบันทึก HR จะตรวจทริปนี้'),
-  got?.date&&got.date!==trip.date&&text(`This receipt is dated ${got.date}, not the trip day. HR will check it.`,`ใบเสร็จนี้ลงวันที่ ${got.date} ไม่ใช่วันเดินทาง HR จะตรวจ`),
-  wrongType(kind)&&text('This type of receipt does not match how you travelled. HR will check it.','ประเภทใบเสร็จไม่ตรงกับการเดินทาง HR จะตรวจ'),
+  got?.isReceipt===false&&text("This doesn't look like a receipt. If you save it, accounting will check the trip.",'รูปนี้ดูไม่ใช่ใบเสร็จ ถ้าบันทึก ฝ่ายบัญชีจะตรวจทริปนี้'),
+  got?.date&&got.date!==trip.date&&text(`This receipt is dated ${got.date}, not the trip day. Accounting will check it.`,`ใบเสร็จนี้ลงวันที่ ${got.date} ไม่ใช่วันเดินทาง ฝ่ายบัญชีจะตรวจ`),
+  wrongType(kind)&&text('This type of receipt does not match how you travelled. Accounting will check it.','ประเภทใบเสร็จไม่ตรงกับการเดินทาง ฝ่ายบัญชีจะตรวจ'),
  ].filter(Boolean) as string[];
  const save=()=>run(async()=>{const s=await travelAction('receipt-add',{tripId:trip.id,kind,mime:file!.mime,content:file!.content,amount:value,...(read?{read:read.read,readSig:read.sig}:{})});clear();return s;});
  return <>
@@ -120,7 +120,8 @@ function AddReceipt({trip,text,run}:{trip:TripDetail;text:T;run:Run}){
     </div></div>
    {(got?.merchant||got?.time||got?.ref)&&<p className="text-xs text-slate-500">{[got.merchant,got.date&&got.time?`${got.date} ${got.time}`:got.time,got.ref&&`#${got.ref}`].filter(Boolean).join(' · ')}</p>}
    {warnings.map(w=><p key={w} className="flex items-start gap-1.5 rounded-xl bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800"><Flag className="mt-0.5 h-3 w-3 shrink-0"/>{w}</p>)}
-   <p className="text-xs text-slate-500">{got?.amount?<span className="font-semibold text-emerald-700">{text('Amount read from the photo. ','อ่านยอดจากรูปแล้ว ')}</span>:null}{got?.amount?text('Fix it if it is wrong.','แก้ได้ถ้าไม่ถูก'):text('Type the amount on the receipt.','พิมพ์ยอดเงินตามใบเสร็จ')}{['toll','parking','other'].includes(kind)?' '+text('Keep the paper receipt for accounting.','เก็บใบเสร็จตัวจริงไว้ส่งบัญชี'):''}</p>
+   <p className="text-xs text-slate-500">{got?.amount?<span className="font-semibold text-emerald-700">{text('Amount read from the photo. ','อ่านยอดจากรูปแล้ว ')}</span>:null}{got?.amount?text('Fix it if it is wrong.','แก้ได้ถ้าไม่ถูก'):text('Type the amount on the receipt.','พิมพ์ยอดเงินตามใบเสร็จ')}</p>
+   {['toll','parking','other'].includes(kind)&&<p className="flex items-start gap-2 rounded-xl bg-amber-100 px-3 py-2.5 text-xs font-bold text-amber-900 ring-1 ring-amber-300"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600"/>{text('Do not throw away the paper receipt. Accounting needs the real one, not only this photo.','ห้ามทิ้งใบเสร็จตัวจริง บัญชีต้องใช้ใบจริง รูปถ่ายอย่างเดียวไม่พอ')}</p>}
    <div className="flex gap-2"><button type="button" disabled={!(value>0&&value<=100000)} onClick={()=>void save()} className="flex-1 rounded-2xl bg-sky-600 py-3 text-sm font-bold text-white disabled:bg-slate-300">{text('Save receipt','บันทึกใบเสร็จ')}</button><button type="button" onClick={clear} className="rounded-2xl bg-white px-5 text-sm font-semibold text-slate-600 ring-1 ring-slate-200">{text('Cancel','ยกเลิก')}</button></div>
   </div>}
  </>;
@@ -146,7 +147,7 @@ function OpenTrip({trip,text,run}:{trip:TripDetail;text:T;run:Run}){
  const next=back?undefined:trip.stops.find(s=>!s.arrivedAt);
  const arrived=trip.points.some(p=>p.kind==='arrive');
  const gpsCheck=async(p:Fix,go:()=>Promise<TravelState>)=>{
-  if(p.accuracy>100&&!window.confirm(text(`GPS is weak right now (±${p.accuracy} m). Continue anyway? The trip will be checked by your manager.`,`GPS ไม่แม่นตอนนี้ (±${p.accuracy} ม.) ดำเนินการต่อหรือไม่ ทริปนี้จะต้องให้หัวหน้าตรวจ`)))throw new TravelError(text('Try again when GPS is better.','ลองใหม่เมื่อ GPS ดีขึ้น'),0);
+  if(p.accuracy>100&&!window.confirm(text(`GPS is weak right now (±${p.accuracy} m). Continue anyway? Accounting will check the trip.`,`GPS ไม่แม่นตอนนี้ (±${p.accuracy} ม.) ดำเนินการต่อหรือไม่ ฝ่ายบัญชีจะตรวจทริปนี้`)))throw new TravelError(text('Try again when GPS is better.','ลองใหม่เมื่อ GPS ดีขึ้น'),0);
   return go();
  };
  const locate=async(target:{action:'arrive'|'return';stopId?:number})=>{try{return await currentPosition();}catch(e){setNoGps(target);throw e;}};
@@ -184,12 +185,12 @@ function OpenTrip({trip,text,run}:{trip:TripDetail;text:T;run:Run}){
      {n.leg&&<p className="-mt-1 mb-1 inline-flex items-center gap-1 rounded-full bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-sky-700">+{money(n.leg.km)} {text('km','กม.')}{perKm(trip.mode)?` · ฿${money(n.leg.amount)}`:''}{n.leg.capped?' · '+text('capped','จำกัด'):''}</p>}
      <div className="flex items-baseline justify-between gap-2"><p className={`font-semibold ${n.state==='todo'?'text-slate-400':'text-slate-900'}`}>{n.title}</p>{n.at&&<span className="shrink-0 text-xs text-slate-400">{clock(n.at)}</span>}</div>
      {n.sub&&<p className="truncate text-xs text-slate-500">{n.sub}</p>}
-     {n.manual&&<p className="mt-1 inline-flex rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800">{text('Without GPS · manager will check','ไม่มี GPS · หัวหน้าจะตรวจ')}</p>}
+     {n.manual&&<p className="mt-1 inline-flex rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800">{text('Without GPS · accounting will check','ไม่มี GPS · ฝ่ายบัญชีจะตรวจ')}</p>}
      {n.state==='next'&&n.stopId!=null&&<button type="button" onClick={()=>void arrive(n.stopId!)} className={primary+' mt-3 py-3.5'}><MapPin className="h-5 w-5"/>{text("I've arrived",'ถึงแล้ว')}</button>}
     </div></li>)}</ol>
    {noGps&&<div className="mt-5 space-y-3 rounded-2xl border border-amber-200 bg-amber-50 p-4">
     <p className="flex items-center gap-2 text-sm font-bold text-amber-900"><AlertTriangle className="h-4 w-4"/>{text('Location not working?','หาตำแหน่งไม่ได้?')}</p>
-    <p className="text-xs leading-relaxed text-amber-900/80">{noGps.action==='arrive'?text('You can check in without GPS. We use the client address for the distance, and your manager checks the trip before it is paid.','เช็กอินโดยไม่ใช้ GPS ได้ ระบบใช้ที่อยู่ลูกค้าคิดระยะทาง และหัวหน้าจะตรวจทริปก่อนจ่าย'):text('You can check in without GPS. We use the office address for the distance, and your manager checks the trip before it is paid.','เช็กอินโดยไม่ใช้ GPS ได้ ระบบใช้ที่อยู่ออฟฟิศคิดระยะทาง และหัวหน้าจะตรวจทริปก่อนจ่าย')}</p>
+    <p className="text-xs leading-relaxed text-amber-900/80">{noGps.action==='arrive'?text('You can check in without GPS. We use the client address for the distance, and accounting checks the trip before it is paid.','เช็กอินโดยไม่ใช้ GPS ได้ ระบบใช้ที่อยู่ลูกค้าคิดระยะทาง และฝ่ายบัญชีจะตรวจทริปก่อนจ่าย'):text('You can check in without GPS. We use the office address for the distance, and accounting checks the trip before it is paid.','เช็กอินโดยไม่ใช้ GPS ได้ ระบบใช้ที่อยู่ออฟฟิศคิดระยะทาง และฝ่ายบัญชีจะตรวจทริปก่อนจ่าย')}</p>
     <textarea value={reason} maxLength={300} rows={2} onChange={e=>setReason(e.target.value)} aria-label={text('Why is GPS not working?','ทำไม GPS ใช้ไม่ได้')} placeholder={text('Why is GPS not working? e.g. phone has no signal in the building','ทำไม GPS ใช้ไม่ได้ เช่น ในอาคารไม่มีสัญญาณ')} className={input+' bg-white'}/>
     <div className="flex gap-2"><button type="button" disabled={reason.trim().length<5} onClick={()=>void withoutGps()} className="flex-1 rounded-2xl bg-amber-600 py-3 text-sm font-bold text-white disabled:bg-slate-300">{text('Check in without GPS','เช็กอินโดยไม่ใช้ GPS')}</button><button type="button" onClick={()=>{setNoGps(null);setReason('');}} className="rounded-2xl bg-white px-5 text-sm font-semibold text-slate-600 ring-1 ring-slate-200">{text('Cancel','ยกเลิก')}</button></div>
    </div>}
@@ -207,6 +208,10 @@ function OpenTrip({trip,text,run}:{trip:TripDetail;text:T;run:Run}){
 
   <section className={card}>
    <div className="mb-3 flex items-baseline justify-between"><h2 className="font-bold text-slate-900">{text('Receipts','ใบเสร็จ')}</h2><span className="text-xs text-slate-500">{text('Tolls, parking, Grab, taxi','ทางด่วน จอดรถ Grab แท็กซี่')}</span></div>
+   <div className="mb-3 flex items-start gap-3 rounded-2xl bg-amber-50 p-3 ring-1 ring-amber-200">
+    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-amber-500 text-white shadow-sm"><Receipt className="h-5 w-5"/></span>
+    <span className="min-w-0"><span className="block text-sm font-extrabold text-amber-900">{text('Keep every paper receipt','ห้ามทิ้งใบเสร็จตัวจริง')}</span><span className="block text-xs text-amber-800">{text('Take a photo here, then hand the paper receipt to accounting within 7 days. Toll and parking claims need the real receipt.','ถ่ายรูปไว้ที่นี่ แล้วส่งใบเสร็จตัวจริงให้บัญชีภายใน 7 วัน ค่าทางด่วนและค่าจอดรถต้องใช้ใบจริง')}</span></span>
+   </div>
    <div className="grid grid-cols-3 gap-2">
     {trip.receipts.map(r=><ReceiptTile key={r.id} id={r.id} amount={r.amount} kind={r.kind} needsOriginal={r.needsOriginal} text={text} onRemove={()=>void run(()=>travelAction('receipt-remove',{tripId:trip.id,receiptId:r.id}))}/>)}
     <AddReceipt trip={trip} text={text} run={run}/>
@@ -233,7 +238,7 @@ function Guide({state,text,onClose}:{state:TravelState|null;text:T;onClose:()=>v
   [<CheckCircle2 key="c" className="h-4 w-4"/>,text('Finish and claim','จบทริปและส่งเบิก'),text('Tap Finish and claim. Hand paper receipts to accounting within 7 days.','กด จบและส่งเบิก แล้วส่งใบเสร็จตัวจริงให้บัญชีภายใน 7 วัน')],
  ];
  const bike=state?.settings.motorcycleRate?money(Number(state.settings.motorcycleRate)):'';
- const rules=[text(`Own car: ฿${rate} per km by road.${bike?` Motorcycle: ฿${bike} per km.`:''} Grab, taxi, tolls and parking: by receipt.`,`รถส่วนตัว: กม.ละ ${rate} บาท ตามระยะทางถนน${bike?` มอเตอร์ไซค์: กม.ละ ${bike} บาท`:''} Grab แท็กซี่ ทางด่วน และที่จอดรถ: เบิกตามใบเสร็จ`),text('If GPS will not work, you can check in without it and say why. Your manager checks those trips.','ถ้า GPS ใช้ไม่ได้ เช็กอินโดยไม่ใช้ GPS ได้ โดยบอกเหตุผล หัวหน้าจะตรวจทริปนั้น'),text('Trips with something unusual wait for HR to check before payment.','ทริปที่มีจุดผิดปกติ HR จะตรวจก่อนจ่าย'),text('A trip left open closes by itself at midnight.','ทริปที่ไม่ได้ปิด ระบบจะปิดเองตอนเที่ยงคืน'),text('You get a LINE message when your claim is approved, rejected or paid.','คุณจะได้ LINE เมื่ออนุมัติ ไม่อนุมัติ หรือจ่ายแล้ว')];
+ const rules=[text(`Own car: ฿${rate} per km by road.${bike?` Motorcycle: ฿${bike} per km.`:''} Grab, taxi, tolls and parking: by receipt.`,`รถส่วนตัว: กม.ละ ${rate} บาท ตามระยะทางถนน${bike?` มอเตอร์ไซค์: กม.ละ ${bike} บาท`:''} Grab แท็กซี่ ทางด่วน และที่จอดรถ: เบิกตามใบเสร็จ`),text('If GPS will not work, you can check in without it and say why. Accounting checks those trips.','ถ้า GPS ใช้ไม่ได้ เช็กอินโดยไม่ใช้ GPS ได้ โดยบอกเหตุผล ฝ่ายบัญชีจะตรวจทริปนั้น'),text('Trips with something unusual wait for accounting to check before payment.','ทริปที่มีจุดผิดปกติ ฝ่ายบัญชีจะตรวจก่อนจ่าย'),text('A trip left open closes by itself at midnight.','ทริปที่ไม่ได้ปิด ระบบจะปิดเองตอนเที่ยงคืน'),text('You get a LINE message when your claim is approved, rejected or paid.','คุณจะได้ LINE เมื่ออนุมัติ ไม่อนุมัติ หรือจ่ายแล้ว')];
  return <div role="dialog" aria-modal="true" aria-label={text('How travel claims work','วิธีเบิกค่าเดินทาง')} className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 backdrop-blur-[2px] sm:items-center" onClick={onClose}>
   <div className="max-h-[88dvh] w-full max-w-lg overflow-y-auto rounded-t-[2rem] bg-white p-5 pb-8 shadow-2xl sm:rounded-[2rem]" onClick={e=>e.stopPropagation()}>
    <div className="mb-4 flex items-start justify-between gap-3"><div><p className="text-xs font-semibold text-sky-700">{text('Travel claims','เบิกค่าเดินทาง')}</p><h2 className="text-xl font-extrabold text-slate-900">{text('How it works','วิธีใช้')}</h2></div><button type="button" onClick={onClose} aria-label={text('Close','ปิด')} className="grid h-9 w-9 place-items-center rounded-full bg-slate-100 text-slate-600"><X className="h-4 w-4"/></button></div>
@@ -301,7 +306,7 @@ export default function TravelClaims(){
    {busy&&<div className="fixed inset-0 z-50 grid place-items-center bg-slate-900/10 backdrop-blur-[2px]"><div className="flex items-center gap-3 rounded-2xl bg-white px-5 py-4 text-sm font-semibold text-slate-700 shadow-xl"><Loader2 className="h-5 w-5 animate-spin text-sky-600"/>{text('One moment…','สักครู่…')}</div></div>}
    {done&&<section className="overflow-hidden rounded-3xl bg-emerald-600 text-white shadow-lg shadow-emerald-600/25">
     <div className="flex items-center gap-4 p-5"><span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white/20"><CheckCircle2 className="h-7 w-7"/></span><div><p className="text-xs font-semibold text-emerald-100">{text('Claim sent','ส่งเบิกแล้ว')}</p><p className="text-3xl font-extrabold">฿{money(done.total)}</p></div></div>
-    <p className="border-t border-white/15 bg-emerald-700/40 px-5 py-3 text-sm">{done.status==='flagged'?text('Your manager will check this trip first.','หัวหน้าจะตรวจทริปนี้ก่อน'):text('Accounting will receive it tomorrow morning.','บัญชีจะได้รับพรุ่งนี้เช้า')}{done.originalsWaiting>0?' '+text('Hand paper receipts to accounting within 7 days.','ส่งใบเสร็จตัวจริงให้บัญชีภายใน 7 วัน'):''}</p>
+    <p className="border-t border-white/15 bg-emerald-700/40 px-5 py-3 text-sm">{done.status==='flagged'?text('Accounting will check this trip first.','ฝ่ายบัญชีจะตรวจทริปนี้ก่อน'):text('Accounting will receive it tomorrow morning.','บัญชีจะได้รับพรุ่งนี้เช้า')}{done.originalsWaiting>0?' '+text('Hand paper receipts to accounting within 7 days.','ส่งใบเสร็จตัวจริงให้บัญชีภายใน 7 วัน'):''}</p>
    </section>}
    {state&&!state.eligible&&<div className={card+' text-center'}><Car className="mx-auto h-8 w-8 text-slate-300"/><p className="mt-2 text-sm text-slate-600">{text('Travel claims are not open for your team yet.','ยังไม่เปิดให้ทีมของคุณเบิกค่าเดินทาง')}</p></div>}
    {state?.eligible&&!state.configured&&<div className={card+' text-center'}><Clock className="mx-auto h-8 w-8 text-slate-300"/><p className="mt-2 text-sm text-slate-600">{text('HR is still setting up travel claims. Please check back soon.','HR กำลังตั้งค่าระบบเบิกค่าเดินทาง กรุณารอสักครู่')}</p></div>}

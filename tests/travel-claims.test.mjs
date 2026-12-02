@@ -168,3 +168,10 @@ test('receipt checks flag non-receipts, wrong day or time, reuse and wrong type,
  assert.equal(bad.receipts[0].readIsReceipt,false);assert.equal(bad.receipts[3].duplicate,true);assert.equal(bad.receipts[4].duplicate,true);
  assert.equal(bad.receipts[2].wrongTime,true);assert.equal(bad.receipts[5].wrongKind,true);
 });
+
+test('flagged trip notice says accounting reviews it',async()=>{
+ await db.exec(readFileSync('n8n/sql/107_accounting_reviews_trips.sql','utf8'));
+ const [{src}]=await q("SELECT prosrc src FROM pg_proc WHERE proname='tbs_trip_notice'");
+ assert.ok(src.includes('รอฝ่ายบัญชีตรวจ / Waiting for accounting'));
+ assert.ok(!src.includes('รอหัวหน้าตรวจ'));
+});
