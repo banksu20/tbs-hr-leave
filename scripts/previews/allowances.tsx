@@ -12,7 +12,7 @@ const saved:unknown[]=[];
 window.fetch=async(input,init)=>{const url=String(input);if(url.includes('/api/intern-terms')&&init?.method==='POST'){saved.push(JSON.parse(String(init.body)));(window as unknown as {__saved:unknown[]}).__saved=saved;return new Response(JSON.stringify({ok:true}),{headers:{'Content-Type':'application/json'}});}return realFetch(input,init);};
 const staff={...initialEmployees[0],leaves:[]};
 const intern={...initialEmployees[1],employmentType:'intern',leaves:[]} as typeof staff;
-function App(){
+export function App(){
  const [quota,setQuota]=useState(staff.quotas);
  const [term,setTerm]=useState<InternTermRow>({user_id:intern.id,months:4,start_date:'2026-11-01',end_date:'2027-02-28',personal_total:5,internshipBalances:[{type:'sick',total:2,approved:0,pending:0},{type:'annual',total:2,approved:0,pending:0},{type:'personal',total:5,approved:0,pending:0}]});
  void setTerm;
