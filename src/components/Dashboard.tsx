@@ -285,9 +285,10 @@ const Dashboard = ({ employeePreview = false, profile, registration }: { employe
             ...(travel?.configured ? [{ key: 'travel', Icon: Car, title: th ? 'ค่าเดินทาง' : 'Travel', big: travel.paper ? String(travel.paper) : `฿${money(travel.total)}`, unit: travel.paper ? (th ? 'ใบเสร็จรอส่ง' : 'receipts due') : (th ? 'เดือนนี้' : 'this month'), sub: travel.open ? `${th ? 'กำลังเดินทาง' : 'On a trip'}${travel.client ? ` · ${travel.client}` : ''}` : (th ? 'ไปพบลูกค้า' : 'Client visits'), theme: 'bg-linear-to-br/srgb from-sky-500 to-indigo-600 ring-sky-600', chip: 'bg-white/20 text-white', mark: 'text-white', solid: true, live: travel.open, onClick: () => navigate('/travel') }] : []),
           ];
           return (
+            <div className="space-y-3">
             <nav className="grid grid-cols-2 gap-3">
-              {cards.map((c, i) => (
-                <button key={c.key} type="button" onClick={c.onClick} className={`relative flex min-h-[132px] flex-col overflow-hidden rounded-3xl p-4 text-left shadow-sm ring-1 transition active:scale-[0.97] ${c.theme} ${cards.length % 2 && i === cards.length - 1 ? 'col-span-2' : ''}`}>
+              {cards.slice(0, 2).map((c) => (
+                <button key={c.key} type="button" onClick={c.onClick} className={`relative flex min-h-[132px] flex-col overflow-hidden rounded-3xl p-4 text-left shadow-sm ring-1 transition active:scale-[0.97] ${c.theme} `}>
                   <c.Icon className={`pointer-events-none absolute -right-4 -bottom-4 h-24 w-24 opacity-[0.12] ${c.mark}`} />
                   <span className="flex items-center justify-between">
                     <span className={`grid h-9 w-9 place-items-center rounded-xl shadow-md ${c.chip}`}><c.Icon className="h-[18px] w-[18px]" /></span>
@@ -303,6 +304,21 @@ const Dashboard = ({ employeePreview = false, profile, registration }: { employe
                 </button>
               ))}
             </nav>
+            {cards.length > 2 && <nav className="grid grid-cols-2 gap-2">
+              {cards.slice(2).map((c, i, small) => (
+                <button key={c.key} type="button" onClick={c.onClick} className={`relative flex min-h-[64px] items-center gap-2.5 overflow-hidden rounded-2xl px-3 py-2.5 text-left shadow-sm ring-1 transition active:scale-[0.97] ${c.theme} ${small.length % 2 && i === small.length - 1 ? 'col-span-2' : ''}`}>
+                  <span className={`relative grid h-8 w-8 shrink-0 place-items-center rounded-xl shadow-md ${c.chip}`}><c.Icon className="h-4 w-4" />
+                    {c.live ? <span className="absolute -top-1 -right-1 flex h-2.5 w-2.5"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white opacity-75" /><span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-white ring-1 ring-black/10" /></span>
+                      : !!c.badge && <span className={`absolute -top-1.5 -right-1.5 grid h-4 min-w-4 place-items-center rounded-full px-1 text-[10px] font-bold ${c.solid ? 'bg-white text-violet-700' : 'bg-rose-500 text-white'}`}>{c.badge}</span>}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className={`block truncate text-[13px] font-bold leading-tight ${c.solid ? 'text-white' : 'text-slate-800'}`}>{c.title}</span>
+                    <span className={`block truncate text-[11px] leading-tight ${c.solid ? 'text-white/80' : 'text-slate-500'}`}><span className={`font-extrabold ${c.solid ? 'text-white' : 'text-slate-900'}`}>{c.big}</span>{c.unit && ` ${c.unit}`}</span>
+                  </span>
+                </button>
+              ))}
+            </nav>}
+            </div>
           );
         })()}
 
