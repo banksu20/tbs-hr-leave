@@ -57,7 +57,7 @@ export async function reimbursementDocument(form:ReimbursementForm,evidence:Evid
  ];
  const pages=chunk(evidence.map((e,i)=>({e,shot:shots[i]})),4);
  const card=({e,shot}:{e:Evidence;shot:string}):TableCell=>({stack:[
-  {text:`#${e.n} · ${dmy(e.date)} · ${F.kinds[e.kind]??e.kind}${e.merchant?` · ${e.merchant}`:''} · ฿${fmt(e.amount)}`,bold:true,fontSize:9,margin:[0,0,0,4]},
+  {text:e.proofOf?`${F.proof} #${e.proofOf} · ${dmy(e.date)}`:`#${e.n} · ${dmy(e.date)} · ${F.kinds[e.kind]??e.kind}${e.merchant?` · ${e.merchant}`:''} · ฿${fmt(e.amount)}`,bold:true,fontSize:9,margin:[0,0,0,4]},
   shot?{image:shot,fit:[245,320],alignment:'center'}:{text:F.pdf,alignment:'center',fontSize:9,margin:[0,140,0,0]},
  ]});
  const evidencePages:Content[]=pages.map((p,i):Content=>({stack:[

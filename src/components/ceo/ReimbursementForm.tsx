@@ -40,7 +40,7 @@ function DateField({value,onChange,show}:{value:string|null;onChange:(v:string|n
 
 function EvidenceCard({e}:{e:Evidence}){
  const dt=useDashboardText();
- const head=`#${e.n} · ${dmy(e.date)} · ${F.kinds[e.kind]??e.kind}${e.merchant?` · ${e.merchant}`:''} · ฿${fmt(e.amount)}`;
+ const head=e.proofOf?`${F.proof} #${e.proofOf} · ${dmy(e.date)}`:`#${e.n} · ${dmy(e.date)} · ${F.kinds[e.kind]??e.kind}${e.merchant?` · ${e.merchant}`:''} · ฿${fmt(e.amount)}`;
  return <div style={{border:'1px solid #000',display:'flex',flexDirection:'column',minHeight:0}}>
   <div style={{borderBottom:'1px solid #000',padding:'2px 6px',fontWeight:600,fontSize:11.5}}>{head}</div>
   <div style={{flex:1,minHeight:0,display:'grid',placeItems:'center',padding:4}}>

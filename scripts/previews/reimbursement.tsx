@@ -25,14 +25,14 @@ const data:TravelFormData={month:'2026-11',userId:'ploy',code:'TBS-091',saved:nu
   ]},
  evidence:[
   {n:1,id:'r1',mime:'image/png',kind:'parking',date:'2026-11-10',amount:60,merchant:'Siam Paragon',tripId:21,needsOriginal:true,originalReceivedAt:null},
-  {n:2,id:'r2',mime:'image/png',kind:'toll',date:'2026-11-10',amount:50,merchant:null,tripId:21,needsOriginal:true,originalReceivedAt:null},
+  {n:2,id:'r2',mime:'image/png',kind:'toll',date:'2026-11-10',amount:50,merchant:null,tripId:21,needsOriginal:true,originalReceivedAt:null,proofs:[{id:'p1',mime:'image/png'}]},
   {n:3,id:'r3',mime:'image/png',kind:'parking',date:'2026-11-18',amount:20,merchant:'Mega Bangna',tripId:22,needsOriginal:true,originalReceivedAt:null},
  ]};
 const receipt=async(label:string)=>{const c=document.createElement('canvas');c.width=360;c.height=520;const g=c.getContext('2d')!;g.fillStyle='#fff';g.fillRect(0,0,360,520);g.fillStyle='#111';g.font='bold 22px Arial';g.fillText('RECEIPT',120,50);g.font='18px Arial';g.fillText(label,30,120);g.fillText('Sample only',30,160);return new Promise<Blob>(r=>c.toBlob(b=>r(b!),'image/png'));};
 window.fetch=async(input,init)=>{
  const u=String(input instanceof Request?input.url:input);
  if(u.includes('/api/hr-admin?view=form'))return new Response(JSON.stringify({ok:true,...data}),{headers:{'Content-Type':'application/json'}});
- if(u.includes('/api/hr-admin?view=receipt')){const id=new URL(u,location.href).searchParams.get('id');return new Response(await receipt(id==='r2'?'Toll ฿50':id==='r3'?'Parking ฿20':'Parking ฿60'),{headers:{'Content-Type':'image/png'}});}
+ if(u.includes('/api/hr-admin?view=receipt')){const id=new URL(u,location.href).searchParams.get('id');return new Response(await receipt(id==='p1'?'Bank slip ฿50':id==='r2'?'Toll ฿50':id==='r3'?'Parking ฿20':'Parking ฿60'),{headers:{'Content-Type':'image/png'}});}
  if(u.endsWith('/api/hr-admin')&&init?.body){const b=JSON.parse(String(init.body));if(b.action==='route-map'){const img=await realFetch(b.points[0].lat===13.6905?'/design/maps/route-22.jpg':'/design/maps/route-21.jpg').then(r=>r.ok?r.blob():null);if(!img)return new Response(JSON.stringify({error:'no map'}),{status:503});const d=await new Promise<string>(r=>{const f=new FileReader();f.onload=()=>r(String(f.result));f.readAsDataURL(img);});return new Response(JSON.stringify({ok:true,image:d}),{headers:{'Content-Type':'application/json'}});}}
  return realFetch(input,init);
 };

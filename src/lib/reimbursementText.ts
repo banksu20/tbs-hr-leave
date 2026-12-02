@@ -11,7 +11,7 @@ export const F={
  colDate:['วัน/เดือน/ปี','Date'],colDetail:['รายละเอียดรายจ่าย/ชื่อร้านค้า','Expense details/Seller name'],colAmount:['จำนวนเงิน(บาท)','Amount (baht)'],colRemark:['หมายเหตุ','Remark'],
  total:'รวมทั้งสิ้น',bankTh:'โดยให้โอนเงินเข้าบัญชี ธนาคาร',noTh:'เลขที่',bankEn:'by transferring money to the account',noEn:'No.',
  signTh:'ลงชื่อ',signEn:'Sign',approveTh:'อนุมัติโดย',approveEn:'Approved by',
- evidence:'หลักฐานการจ่ายเงิน / Payment evidence',pdf:'ไฟล์ PDF · พิมพ์แยกแล้วแนบ / PDF file · print separately and attach',
+ evidence:'หลักฐานการจ่ายเงิน / Payment evidence',proof:'หลักฐานการชำระของใบเสร็จ / Payment proof for receipt',pdf:'ไฟล์ PDF · พิมพ์แยกแล้วแนบ / PDF file · print separately and attach',
  map:'แผนที่เส้นทาง / Route map',open:'เปิดใน Google Maps / Open in Google Maps',modes:{car:'รถยนต์ / Car',motorcycle:'มอเตอร์ไซค์ / Motorcycle',grab:'Grab',taxi:'แท็กซี่ / Taxi'} as Record<string,string>,
  start:{office:'จุดเริ่ม: ออฟฟิศ / Start: office',home:'จุดเริ่ม: บ้าน / Start: home'} as Record<string,string>,back:'กลับออฟฟิศ / Back to office',
  kinds:{toll:'ค่าทางด่วน / Toll',parking:'ค่าจอดรถ / Parking',grab:'Grab',taxi:'แท็กซี่ / Taxi',other:'อื่นๆ / Other'} as Record<string,string>,

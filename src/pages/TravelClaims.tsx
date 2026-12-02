@@ -1,9 +1,9 @@
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {useNavigate} from 'react-router-dom';
 import {createPortal} from 'react-dom';
-import {AlertTriangle,ArrowLeft,Bike,BookOpen,Briefcase,Building2,Camera,Car,CarTaxiFront,Check,CheckCircle2,ChevronRight,Clock,ExternalLink,Flag,Home,ImagePlus,Link2,Loader2,MapPin,Navigation,Plus,Receipt,Search,ShieldCheck,Smartphone,Trash2,X,Landmark} from 'lucide-react';
+import {AlertTriangle,ArrowLeft,Bike,BookOpen,Briefcase,Building2,Camera,Car,CarTaxiFront,Check,CheckCircle2,ChevronRight,Clock,ExternalLink,Flag,Home,ImagePlus,Link2,Loader2,MapPin,Navigation,Paperclip,Plus,Receipt,Search,ShieldCheck,Smartphone,Trash2,X,Landmark} from 'lucide-react';
 import {useLanguage} from '@/hooks/useLanguage';
-import {currentPosition,findPlaces,loadTravel,money,prepareFile,readReceipt,receiptUrl,travelAction,TravelError,type Fix,type Place,type ReceiptKind,type ReceiptRead,type TravelState,type TripDetail,type TripStatus,type TripSummary,type TravelMode,flagLabel,modeName,monthSummary,perKm,statusLabel} from '@/lib/travel';
+import {currentPosition,findPlaces,loadTravel,money,prepareFile,readReceipt,receiptUrl,travelAction,TravelError,type Fix,type Place,type ReceiptKind,type ReceiptRead,type TravelState,type TripDetail,type TripReceipt,type TripStatus,type TripSummary,type TravelMode,flagLabel,modeName,monthSummary,perKm,statusLabel} from '@/lib/travel';
 
 import type {T} from '@/lib/travel';
 import {KBANK,accountText,bankEn} from '@/lib/banks';
@@ -101,7 +101,10 @@ function AddReceipt({trip,text,run}:{trip:TripDetail;text:T;run:Run}){
   got?.date&&got.date!==trip.date&&text(`This receipt is dated ${got.date}, not the trip day. Accounting will check it.`,`ใบเสร็จนี้ลงวันที่ ${got.date} ไม่ใช่วันเดินทาง ฝ่ายบัญชีจะตรวจ`),
   wrongType(kind)&&text('This type of receipt does not match how you travelled. Accounting will check it.','ประเภทใบเสร็จไม่ตรงกับการเดินทาง ฝ่ายบัญชีจะตรวจ'),
  ].filter(Boolean) as string[];
- const save=()=>run(async()=>{const s=await travelAction('receipt-add',{tripId:trip.id,kind,mime:file!.mime,content:file!.content,amount:value,...(read?{read:read.read,readSig:read.sig}:{})});clear();return s;});
+ const twin=trip.receipts.find(r=>r.kind===kind&&Math.abs(Number(r.amount)-value)<0.005);
+ const [asking,setAsking]=useState(false);
+ const save=(separate=false)=>run(async()=>{const s=await travelAction('receipt-add',{tripId:trip.id,kind,mime:file!.mime,content:file!.content,amount:value,...(separate?{separate:true}:{}),...(read?{read:read.read,readSig:read.sig}:{})});setAsking(false);clear();return s;});
+ const attach=(receiptId:string)=>run(async()=>{const s=await travelAction('receipt-proof-add',{tripId:trip.id,receiptId,mime:file!.mime,content:file!.content});setAsking(false);clear();return s;});
  return <>
   <input ref={ref} type="file" accept="image/*" capture="environment" className="hidden" onChange={e=>void pick(e.target.files?.[0])}/>
   <input ref={library} type="file" accept="image/*,application/pdf" className="hidden" onChange={e=>void pick(e.target.files?.[0])}/>
@@ -122,18 +125,66 @@ function AddReceipt({trip,text,run}:{trip:TripDetail;text:T;run:Run}){
    {warnings.map(w=><p key={w} className="flex items-start gap-1.5 rounded-xl bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800"><Flag className="mt-0.5 h-3 w-3 shrink-0"/>{w}</p>)}
    <p className="text-xs text-slate-500">{got?.amount?<span className="font-semibold text-emerald-700">{text('Amount read from the photo. ','อ่านยอดจากรูปแล้ว ')}</span>:null}{got?.amount?text('Fix it if it is wrong.','แก้ได้ถ้าไม่ถูก'):text('Type the amount on the receipt.','พิมพ์ยอดเงินตามใบเสร็จ')}</p>
    {['toll','parking','other'].includes(kind)&&<p className="flex items-start gap-2 rounded-xl bg-amber-100 px-3 py-2.5 text-xs font-bold text-amber-900 ring-1 ring-amber-300"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600"/>{text('Do not throw away the paper receipt. Accounting needs the real one, not only this photo.','ห้ามทิ้งใบเสร็จตัวจริง บัญชีต้องใช้ใบจริง รูปถ่ายอย่างเดียวไม่พอ')}</p>}
-   <div className="flex gap-2"><button type="button" disabled={!(value>0&&value<=100000)} onClick={()=>void save()} className="flex-1 rounded-2xl bg-sky-600 py-3 text-sm font-bold text-white disabled:bg-slate-300">{text('Save receipt','บันทึกใบเสร็จ')}</button><button type="button" onClick={clear} className="rounded-2xl bg-white px-5 text-sm font-semibold text-slate-600 ring-1 ring-slate-200">{text('Cancel','ยกเลิก')}</button></div>
+   {asking&&twin?<div className="space-y-2 rounded-2xl bg-white p-3 shadow-sm ring-2 ring-amber-300">
+    <p className="flex items-start gap-2 text-sm font-bold text-slate-900"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500"/>{text(`You already have a ฿${money(twin.amount)} ${kindName(twin.kind,text)} receipt. Is this the same payment?`,`มีใบเสร็จ ${kindName(twin.kind,text)} ฿${money(twin.amount)} อยู่แล้ว เป็นการจ่ายครั้งเดียวกันไหม`)}</p>
+    <p className="text-xs text-slate-500">{text('For example a Grab message and the bank slip for the same ride.','เช่น ข้อความจาก Grab กับสลิปโอนเงินของเที่ยวเดียวกัน')}</p>
+    <button type="button" onClick={()=>void attach(twin.id)} className="flex w-full items-center gap-3 rounded-xl bg-emerald-600 px-3 py-2.5 text-left text-white"><Paperclip className="h-5 w-5 shrink-0"/><span><span className="block text-sm font-bold">{text('Same payment','ครั้งเดียวกัน')}</span><span className="block text-[11px] text-emerald-50">{text('Attach as proof. Counted once.','แนบเป็นหลักฐาน นับเงินครั้งเดียว')}</span></span></button>
+    <button type="button" onClick={()=>void save(true)} className="flex w-full items-center gap-3 rounded-xl bg-slate-100 px-3 py-2.5 text-left text-slate-800"><Plus className="h-5 w-5 shrink-0"/><span><span className="block text-sm font-bold">{text('A different payment','คนละครั้ง')}</span><span className="block text-[11px] text-slate-500">{text(`Add another ฿${money(value)}, e.g. the toll on the way back.`,`เพิ่มอีก ฿${money(value)} เช่น ทางด่วนขากลับ`)}</span></span></button>
+   </div>
+   :<div className="flex gap-2"><button type="button" disabled={!(value>0&&value<=100000)} onClick={()=>twin?setAsking(true):void save()} className="flex-1 rounded-2xl bg-sky-600 py-3 text-sm font-bold text-white disabled:bg-slate-300">{text('Save receipt','บันทึกใบเสร็จ')}</button><button type="button" onClick={()=>{setAsking(false);clear();}} className="rounded-2xl bg-white px-5 text-sm font-semibold text-slate-600 ring-1 ring-slate-200">{text('Cancel','ยกเลิก')}</button></div>}
   </div>}
  </>;
 }
 
-function ReceiptTile({id,amount,kind,needsOriginal,text,onRemove}:{id:string;amount:number;kind:ReceiptKind;needsOriginal:boolean;text:T;onRemove:()=>void}){
+function useReceiptImage(id:string){
  const [url,setUrl]=useState('');
  useEffect(()=>{let u='';let active=true;receiptUrl(id).then(x=>{u=x;if(active)setUrl(x);else URL.revokeObjectURL(x);}).catch(()=>undefined);return()=>{active=false;if(u)URL.revokeObjectURL(u);};},[id]);
- return <div className="relative aspect-[3/4] overflow-hidden rounded-2xl bg-slate-100 shadow-sm">
-  {url?<a href={url} target="_blank" rel="noreferrer"><img src={url} alt="" className="h-full w-full object-cover"/></a>:<span className="grid h-full place-items-center"><Receipt className="h-6 w-6 text-slate-300"/></span>}
-  <button type="button" aria-label={text('Remove receipt','ลบใบเสร็จ')} onClick={onRemove} className="absolute top-1.5 right-1.5 grid h-7 w-7 place-items-center rounded-full bg-black/45 text-white backdrop-blur-sm"><Trash2 className="h-3.5 w-3.5"/></button>
-  <span className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/70 to-transparent px-2 pt-6 pb-1.5 text-white"><span className="block text-[11px] font-medium opacity-90">{kindName(kind,text)}{needsOriginal?' · '+text('paper','ตัวจริง'):''}</span><span className="block text-sm font-bold">฿{money(amount)}</span></span>
+ return url;
+}
+
+function Shot({id,mime,className}:{id:string;mime:string;className:string}){
+ const url=useReceiptImage(id);
+ if(mime==='application/pdf')return <a href={url||undefined} target="_blank" rel="noreferrer" className={`grid place-items-center bg-white text-xs font-bold text-slate-500 ${className}`}>PDF</a>;
+ return url?<a href={url} target="_blank" rel="noreferrer" className={className}><img src={url} alt="" className="h-full w-full object-cover"/></a>:<span className={`grid place-items-center bg-slate-100 ${className}`}><Receipt className="h-6 w-6 text-slate-300"/></span>;
+}
+
+function ReceiptTile({trip,receipt,text,run}:{trip:TripDetail;receipt:TripReceipt;text:T;run:Run}){
+ const url=useReceiptImage(receipt.id);
+ const [open,setOpen]=useState(false);
+ const proofs=receipt.proofs?.length??0;
+ return <>
+  <button type="button" onClick={()=>setOpen(true)} className="relative aspect-[3/4] overflow-hidden rounded-2xl bg-slate-100 text-left shadow-sm">
+   {url?<img src={url} alt="" className="h-full w-full object-cover"/>:<span className="grid h-full place-items-center"><Receipt className="h-6 w-6 text-slate-300"/></span>}
+   {proofs>0&&<span className="absolute top-1.5 left-1.5 inline-flex items-center gap-1 rounded-full bg-emerald-500 px-2 py-0.5 text-[10px] font-bold text-white shadow-sm"><Paperclip className="h-3 w-3"/>{proofs}</span>}
+   <span className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/70 to-transparent px-2 pt-6 pb-1.5 text-white"><span className="block text-[11px] font-medium opacity-90">{kindName(receipt.kind,text)}{receipt.needsOriginal?' · '+text('paper','ตัวจริง'):''}</span><span className="block text-sm font-bold">฿{money(receipt.amount)}</span></span>
+  </button>
+  {open&&createPortal(<ReceiptSheet trip={trip} receipt={receipt} text={text} run={run} onClose={()=>setOpen(false)}/>,document.body)}
+ </>;
+}
+
+function ReceiptSheet({trip,receipt,text,run,onClose}:{trip:TripDetail;receipt:TripReceipt;text:T;run:Run;onClose:()=>void}){
+ const ref=useRef<HTMLInputElement>(null);
+ const [busy,setBusy]=useState(false),[error,setError]=useState(''),[confirm,setConfirm]=useState(false);
+ const proofs=receipt.proofs??[];
+ const add=async(f:File|undefined)=>{if(!f)return;setError('');setBusy(true);try{const p=await prepareFile(f);if(p.preview)URL.revokeObjectURL(p.preview);await run(()=>travelAction('receipt-proof-add',{tripId:trip.id,receiptId:receipt.id,mime:p.mime,content:p.content}));}catch(e){setError((e as Error).message);}finally{setBusy(false);if(ref.current)ref.current.value='';}};
+ return <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 backdrop-blur-[2px] sm:items-center" onClick={onClose}>
+  <div role="dialog" aria-modal="true" aria-label={kindName(receipt.kind,text)} onClick={e=>e.stopPropagation()} className="max-h-[92dvh] w-full overflow-y-auto rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl sm:max-w-md sm:rounded-3xl">
+   <span className="mx-auto mb-3 block h-1.5 w-10 rounded-full bg-slate-200 sm:hidden"/>
+   <div className="flex items-start justify-between gap-3">
+    <div><p className="text-xs font-bold text-slate-500">{kindName(receipt.kind,text)}</p><p className="text-3xl font-extrabold text-slate-900">฿{money(receipt.amount)}</p><p className="text-[11px] font-semibold text-emerald-700">{text('Counted once in your claim','นับในยอดเบิกครั้งเดียว')}</p></div>
+    <button type="button" aria-label={text('Close','ปิด')} onClick={onClose} className="rounded-full bg-slate-100 p-1.5 text-slate-500"><X className="h-4 w-4"/></button>
+   </div>
+   <div className="mt-4 grid grid-cols-3 gap-2">
+    <div className="relative"><Shot id={receipt.id} mime={receipt.mime} className="block aspect-[3/4] overflow-hidden rounded-2xl ring-2 ring-sky-500"/><span className="absolute inset-x-1.5 bottom-1.5 rounded-full bg-sky-600 py-0.5 text-center text-[10px] font-bold text-white">{text('Receipt','ใบเสร็จ')}</span></div>
+    {proofs.map(p=><div key={p.id} className="relative"><Shot id={p.id} mime={p.mime} className="block aspect-[3/4] overflow-hidden rounded-2xl ring-1 ring-slate-200"/><span className="absolute inset-x-1.5 bottom-1.5 rounded-full bg-emerald-500 py-0.5 text-center text-[10px] font-bold text-white">{text('Proof','หลักฐาน')}</span></div>)}
+    <button type="button" disabled={busy} onClick={()=>ref.current?.click()} className="flex aspect-[3/4] flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed border-emerald-300 bg-emerald-50/60 px-2 text-center text-emerald-700 disabled:opacity-50">{busy?<Loader2 className="h-5 w-5 animate-spin"/>:<Paperclip className="h-5 w-5"/>}<span className="text-[11px] leading-tight font-bold">{text('Add proof','เพิ่มหลักฐาน')}</span></button>
+   </div>
+   <input ref={ref} type="file" accept="image/*,application/pdf" className="hidden" onChange={e=>void add(e.target.files?.[0])}/>
+   <p className="mt-3 rounded-2xl bg-emerald-50 p-3 text-xs text-emerald-900">{text('Add the bank slip or Grab message for this same payment here. It is kept as proof and does not add money.','แนบสลิปโอนเงินหรือข้อความ Grab ของการจ่ายครั้งนี้ที่นี่ เก็บไว้เป็นหลักฐาน ไม่เพิ่มยอดเงิน')}</p>
+   {error&&<p className="mt-2 rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-700">{error}</p>}
+   {confirm?<div className="mt-3 flex gap-2"><button type="button" onClick={()=>void run(()=>travelAction('receipt-remove',{tripId:trip.id,receiptId:receipt.id})).then(onClose)} className="flex-1 rounded-2xl bg-rose-600 py-3 text-sm font-bold text-white">{text('Remove receipt','ลบใบเสร็จ')}</button><button type="button" onClick={()=>setConfirm(false)} className="rounded-2xl bg-slate-100 px-5 text-sm font-semibold text-slate-700">{text('Keep','เก็บไว้')}</button></div>
+    :<button type="button" onClick={()=>setConfirm(true)} className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-2xl py-2.5 text-sm font-semibold text-rose-600"><Trash2 className="h-4 w-4"/>{text('Remove this receipt','ลบใบเสร็จนี้')}</button>}
+  </div>
  </div>;
 }
 
@@ -213,7 +264,7 @@ function OpenTrip({trip,text,run}:{trip:TripDetail;text:T;run:Run}){
     <span className="min-w-0"><span className="block text-sm font-extrabold text-amber-900">{text('Keep every paper receipt','ห้ามทิ้งใบเสร็จตัวจริง')}</span><span className="block text-xs text-amber-800">{text('Take a photo here, then hand the paper receipt to accounting within 7 days. Toll and parking claims need the real receipt.','ถ่ายรูปไว้ที่นี่ แล้วส่งใบเสร็จตัวจริงให้บัญชีภายใน 7 วัน ค่าทางด่วนและค่าจอดรถต้องใช้ใบจริง')}</span></span>
    </div>
    <div className="grid grid-cols-3 gap-2">
-    {trip.receipts.map(r=><ReceiptTile key={r.id} id={r.id} amount={r.amount} kind={r.kind} needsOriginal={r.needsOriginal} text={text} onRemove={()=>void run(()=>travelAction('receipt-remove',{tripId:trip.id,receiptId:r.id}))}/>)}
+    {trip.receipts.map(r=><ReceiptTile key={r.id} trip={trip} receipt={r} text={text} run={run}/>)}
     <AddReceipt trip={trip} text={text} run={run}/>
    </div>
   </section>

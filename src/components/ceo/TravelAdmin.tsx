@@ -1,5 +1,5 @@
 import {useCallback,useEffect,useMemo,useState} from 'react';
-import {ArrowLeft,Banknote,BellRing,Building2,Car,CheckCircle2,ChevronRight,Circle,ExternalLink,FileText,Flag,Home,Loader2,MapPin,Power,Receipt,Search,Rocket,ShieldCheck,SlidersHorizontal,Users,Wallet,XCircle} from 'lucide-react';
+import {Paperclip,ArrowLeft,Banknote,BellRing,Building2,Car,CheckCircle2,ChevronRight,Circle,ExternalLink,FileText,Flag,Home,Loader2,MapPin,Power,Receipt,Search,Rocket,ShieldCheck,SlidersHorizontal,Users,Wallet,XCircle} from 'lucide-react';
 import TravelPayout from './TravelPayout';
 import PageHero from './PageHero';
 import {useDashboardText} from '@/hooks/useDashboardText';
@@ -52,13 +52,16 @@ function TripDetailView({id,onBack,onChanged,accounting}:{id:number;onBack:()=>v
       </div></li>;})}</ol>:<p className="text-sm text-slate-500">{dt('No distance recorded.')}</p>}
     </div>
     <div className={card}><h3 className="mb-3 font-bold text-slate-900">{dt('Receipts')}</h3>
-     {trip.receipts.length?<div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">{trip.receipts.map(r=><a key={r.id} href={adminReceiptUrl(r.id)} target="_blank" rel="noreferrer" className="group overflow-hidden rounded-xl border border-slate-100 bg-slate-50 transition hover:border-sky-300">
+     {trip.receipts.length?<div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">{trip.receipts.map(r=><div key={r.id} className="overflow-hidden rounded-xl border border-slate-100 bg-slate-50 transition hover:border-sky-300"><a href={adminReceiptUrl(r.id)} target="_blank" rel="noreferrer" className="group block">
       {r.mime==='application/pdf'?<span className="grid aspect-[4/3] place-items-center bg-slate-100 text-slate-500"><FileText className="h-6 w-6"/></span>:<img src={adminReceiptUrl(r.id)} alt="" className="aspect-[4/3] w-full object-cover"/>}
       <span className="block space-y-0.5 p-2.5 text-xs"><span className="block text-sm font-extrabold text-slate-900">฿{money(r.amount)}</span>
        {(r.readMerchant||r.readTime||r.readRef)&&<span className="block truncate text-slate-500">{[r.readMerchant,r.readTime,r.readRef&&`#${r.readRef}`].filter(Boolean).join(' · ')}</span>}
        {r.edited&&r.readAmount!=null&&<span className="block font-medium text-amber-700">{dt('Photo read ฿{0}',[money(r.readAmount)])}</span>}
        {receiptIssues(r,trip.date,dt).map(x=><span key={x} className="mr-1 mt-1 inline-flex items-center gap-0.5 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800"><Flag className="h-2.5 w-2.5"/>{x}</span>)}
-       {r.needsOriginal&&<span className={`block font-medium ${r.originalReceivedAt?'text-emerald-700':'text-amber-700'}`}>{r.originalReceivedAt?dt('Original received'):dt('Original pending')}</span>}</span></a>)}</div>:<p className="text-sm text-slate-500">{dt('No receipts.')}</p>}
+       {r.needsOriginal&&<span className={`block font-medium ${r.originalReceivedAt?'text-emerald-700':'text-amber-700'}`}>{r.originalReceivedAt?dt('Original received'):dt('Original pending')}</span>}
+       {r.separate&&<span className="block font-medium text-slate-500">{dt('Staff said this is a separate payment')}</span>}</span></a>
+      {r.proofs?.length?<span className="block border-t border-slate-100 p-2"><span className="mb-1 flex items-center gap-1 text-[11px] font-semibold text-slate-500"><Paperclip className="h-3 w-3"/>{dt('Payment proof · not counted again')}</span>
+       <span className="flex gap-1.5">{r.proofs.map(p=><a key={p.id} href={adminReceiptUrl(p.id)} target="_blank" rel="noreferrer" className="block h-12 w-12 overflow-hidden rounded-lg border border-slate-200 bg-white">{p.mime==='application/pdf'?<span className="grid h-full place-items-center text-slate-500"><FileText className="h-4 w-4"/></span>:<img src={adminReceiptUrl(p.id)} alt={dt('Payment proof')} className="h-full w-full object-cover"/>}</a>)}</span></span>:null}</div>)}</div>:<p className="text-sm text-slate-500">{dt('No receipts.')}</p>}
     </div>
    </div>
    <aside className="space-y-4 lg:sticky lg:top-4 lg:self-start">

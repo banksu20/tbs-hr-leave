@@ -42,7 +42,7 @@ const simple=(id:number,date:string,user:string,employee:string,status:string,cl
  receipts:toll?[{id:`aaaaaaaa-0000-4000-8000-0000000000${id}`,kind:'toll',mime:'image/svg+xml',readAmount:toll,readDate:date,amount:toll,edited:false,needsOriginal:true,originalReceivedAt:received?ago(5000):null,createdAt:ago(9000),img:svg('Expressway toll',String(toll))}]:[]});
 trips.push(simple(39,early('12'),'other','Boonsri Dee (Bee)','approved','True Digital Park',22,50,true),simple(38,early('06'),'me','Somchai Jaidee (Som)','paid','Siam Discovery',14,0,false),simple(37,early('09'),'me','Somchai Jaidee (Som)','submitted','ICONSIAM',30,70,true),simple(36,early('16'),'other','Boonsri Dee (Bee)','submitted','Samyan Mitrtown',18,0,false));
 const sum=(t:Trip)=>{const km=t.legs.reduce((s,l)=>s+l.km,0),kmAmount=t.legs.reduce((s,l)=>s+l.amount,0),receiptAmount=t.receipts.reduce((s,r)=>s+r.amount,0);
- return {...t,clients:t.stops.map(s=>s.clientName),km:Math.round(km*100)/100,kmAmount:Math.round(kmAmount*100)/100,receiptAmount,total:Math.round((kmAmount+receiptAmount)*100)/100,originalsWaiting:t.receipts.filter(r=>r.needsOriginal&&!r.originalReceivedAt).length,receipts:t.receipts.map(r=>({...r,img:undefined}))};};
+ return {...t,clients:t.stops.map(s=>s.clientName),km:Math.round(km*100)/100,kmAmount:Math.round(kmAmount*100)/100,receiptAmount,total:Math.round((kmAmount+receiptAmount)*100)/100,originalsWaiting:t.receipts.filter(r=>r.needsOriginal&&!r.originalReceivedAt).length,receipts:t.receipts.map(r=>({...r,img:undefined,proofs:((r as {proofs?:{id:string;mime:string;createdAt:string}[]}).proofs??[]).map(({id,mime,createdAt})=>({id,mime,createdAt}))}))};};
 let payee:Record<string,string>|null=new URLSearchParams(location.search).has('nopayee')?null:{nameTh:'สมชาย ใจดี',nameEn:'Somchai Jaidee',position:'Sales Executive',idNo:'1102002406941',bank:'กสิกรไทย',account:'0411644286'};
 const state=(extra={})=>({ok:true,eligible:true,configured:true,settings,payee,trip:trips.filter(t=>t.user==='me'&&t.status==='open').map(sum)[0]??null,recent:trips.filter(t=>t.user==='me'&&t.status!=='open').map(sum),...extra});
 const json=(b:unknown,status=200)=>new Response(JSON.stringify(b),{status,headers:{'Content-Type':'application/json'}});
@@ -53,7 +53,7 @@ window.fetch=async(input,init)=>{
  const url=String(input);if(!url.startsWith('/api/'))return realFetch(input,init);
  const b=init?.body?JSON.parse(String(init.body)):null;await new Promise(r=>setTimeout(r,350));
  const receipt=url.match(/receipt[=](.+?)(&|$)/)?.[1]??url.match(/[?&]id=([0-9a-f-]{36})/)?.[1]??(b?.action==='receipt'?b.receiptId:null);
- if(receipt){const r=trips.flatMap(t=>t.receipts).find(x=>x.id===decodeURIComponent(receipt));return r?realFetch(r.img):json({error:'Not found'},404);}
+ if(receipt){const r=trips.flatMap(t=>t.receipts.flatMap(x=>[x,...((x as {proofs?:{id:string;img:string}[]}).proofs??[])])).find(x=>x.id===decodeURIComponent(receipt));return r?realFetch(r.img):json({error:'Not found'},404);}
  if(url.startsWith('/api/travel-review')){const t=trips.find(x=>x.id===Number(b.id))!;if(b.action==='received')t.receipts.forEach(r=>r.originalReceivedAt=now());if(b.action==='paid'){t.status='paid';t.paidAt=now();}return json({ok:true,trip:sum(t)});}
  if(url.startsWith('/api/travel')){
   if(!b)return json(state());
@@ -72,6 +72,7 @@ window.fetch=async(input,init)=>{
    case 'receipt-read':return json({ok:true,read:{amount:65,date:yesterday,kind:t?.mode==='grab'?'grab':'toll',time:'09:41',isReceipt:true,merchant:'Sukhumvit 62 plaza',ref:'TX-771203'},readSig:'demo'});
    case 'receipt-add':t!.receipts.push({id:crypto.randomUUID(),kind:b.kind,mime:b.mime,readAmount:b.read?.amount??null,readDate:b.read?.date??null,readTime:b.read?.time??null,readIsReceipt:b.read?.isReceipt??null,readMerchant:b.read?.merchant??null,readRef:b.read?.ref??null,amount:b.amount,edited:b.read?.amount!==b.amount,needsOriginal:['toll','parking','other'].includes(b.kind),originalReceivedAt:null,createdAt:now(),img:`data:${b.mime};base64,${b.content}`});return json(state());
    case 'payee-save':{const {action:_a,...v}=b;void _a;payee={...v,idNo:v.idNo.replace(/\D/g,''),account:v.account.replace(/\D/g,'')};return json(state());}
+   case 'receipt-proof-add':{const r=t!.receipts.find(x=>x.id===b.receiptId) as unknown as {proofs?:{id:string;mime:string;createdAt:string;img:string}[]};r.proofs=[...(r.proofs??[]),{id:crypto.randomUUID(),mime:b.mime,createdAt:now(),img:`data:${b.mime};base64,${b.content}`}];return json(state());}
    case 'receipt-remove':t!.receipts=t!.receipts.filter(r=>r.id!==b.receiptId);return json(state());
    case 'submit':t!.flags=t!.points.some(p=>p.manualReason)?['gps_manual']:[];t!.status=t!.points.some(p=>(p.accuracy??0)>100||p.manualReason)?'flagged':'submitted';t!.submittedAt=now();return json(state({submitted:sum(t!)}));
    case 'cancel':t!.status='cancelled';fix={...office,accuracy:12};return json(state());

@@ -15,7 +15,8 @@ const schema=z.discriminatedUnion('action',[
  z.object({action:z.literal('arrive'),tripId:id,stopId:id,prevPointId:id,lat:lat.optional(),lng:lng.optional(),accuracy:acc,manualReason:manual}),
  z.object({action:z.literal('return'),tripId:id,prevPointId:id,lat:lat.optional(),lng:lng.optional(),accuracy:acc,manualReason:manual}),
  z.object({action:z.literal('receipt-read'),...file}),
- z.object({action:z.literal('receipt-add'),tripId:id,kind:z.enum(['toll','parking','grab','taxi','other']),...file,amount:z.number().positive().max(100000),read:readShape.optional(),readSig:z.string().max(128).optional()}),
+ z.object({action:z.literal('receipt-add'),tripId:id,kind:z.enum(['toll','parking','grab','taxi','other']),...file,amount:z.number().positive().max(100000),read:readShape.optional(),readSig:z.string().max(128).optional(),separate:z.boolean().optional()}),
+ z.object({action:z.literal('receipt-proof-add'),tripId:id,receiptId:z.string().uuid(),...file}),
  z.object({action:z.literal('receipt-remove'),tripId:id,receiptId:z.string().uuid()}),
  z.object({action:z.literal('submit'),tripId:id}),
  z.object({action:z.literal('cancel'),tripId:id}),
@@ -92,6 +93,9 @@ export default async function handler(req:VercelRequest,res:VercelResponse){
    const read=signedRead(content,b.read as ReceiptRead|undefined,b.readSig)??tidy(await readReceipt(b.mime,content));
    const {read:_read,readSig:_sig,...rest}=b;void _read;void _sig;
    out=await call('travel-receipt-add',{...rest,accountId,content,amount:b.amount.toFixed(2),readAmount:read.amount!=null?read.amount.toFixed(2):'',readDate:read.date??'',readTime:read.time??'',readKind:read.kind??'',readMerchant:read.merchant??'',readRef:read.ref??'',readIsReceipt:read.isReceipt==null?'':String(read.isReceipt)});
+  }else if(b.action==='receipt-proof-add'){
+   const content=fileOk(b.mime,b.content);if(!content)return json(res,422,{error:'Use a photo or PDF up to 3 MB.'});
+   out=await call('travel-receipt-proof-add',{...b,accountId,content});
   }else{
    out=await call(`travel-${b.action}`,{...b,accountId});
   }
