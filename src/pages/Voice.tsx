@@ -3,10 +3,10 @@ import {useNavigate} from 'react-router-dom';
 import {AlertTriangle,ArrowLeft,CheckCircle2,ChevronRight,ClipboardList,Loader2,MessageCircleHeart,Send,ShieldCheck,Users,X} from 'lucide-react';
 import {useLanguage} from '@/hooks/useLanguage';
 import Matrix from '@/components/Matrix';
+import SurveyForm from '@/components/SurveyForm';
 import {answerSurvey,loadVoice,markRepliesSeen,quadrant,sendFeedback,type OpenSurvey,type VoiceState,type VoiceStatus} from '@/lib/voice';
 
 const shell='rounded-3xl bg-white shadow-md shadow-slate-200/60',card=shell+' p-5';
-const scale=[1,2,3,4,5];
 
 export default function Voice(){
  const navigate=useNavigate();
@@ -21,7 +21,6 @@ export default function Voice(){
  const todo=useMemo(()=>(state?.surveys??[]).filter(s=>!s.mine).length,[state]);
  const status=(s:VoiceStatus)=>{const m:Record<VoiceStatus,[string,string,string]>={new:['Sent','ส่งแล้ว','bg-slate-100 text-slate-600'],received:['Received','รับเรื่องแล้ว','bg-sky-50 text-sky-700'],in_progress:['In progress','กำลังดำเนินการ','bg-amber-50 text-amber-700'],done:['Done','เสร็จแล้ว','bg-emerald-50 text-emerald-700'],not_doing:['Not doing','ไม่ดำเนินการ','bg-rose-50 text-rose-700']};const [en,thai,c]=m[s];return <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${c}`}>{text(en,thai)}</span>;};
  const axis=(s:OpenSurvey,a:'x'|'y')=>a==='x'?text(s.xEn,s.xTh):text(s.yEn,s.yTh);
- const complete=open?open.questions.every(q=>answers[`${q.axis}${q.n}`]):false;
  const when=(iso:string)=>new Date(iso).toLocaleDateString(th?'th-TH':'en-GB',{day:'numeric',month:'short',timeZone:'Asia/Bangkok'});
  return <main className="min-h-dvh bg-slate-100 pb-10">
   <header className="relative overflow-hidden bg-linear-to-br/srgb from-violet-500 via-indigo-600 to-sky-700 px-5 pt-5 pb-20 text-white">
@@ -71,10 +70,10 @@ export default function Voice(){
    </div>}
   </section>
   {(open||result)&&<div className="fixed inset-0 z-40 flex items-end justify-center bg-slate-900/40 backdrop-blur-[2px] sm:items-center" onClick={()=>{setOpen(null);setResult(null);}}>
-   <div role="dialog" aria-modal="true" aria-label={text((open??result)!.titleEn,(open??result)!.titleTh)} onClick={e=>e.stopPropagation()} className="max-h-[90dvh] w-full overflow-y-auto rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl sm:max-w-md sm:rounded-3xl">
+   <div role="dialog" aria-modal="true" aria-label={text((open??result)!.titleEn,(open??result)!.titleTh)} onClick={e=>e.stopPropagation()} className={`max-h-[92dvh] w-full overflow-y-auto rounded-t-3xl bg-white shadow-2xl sm:max-w-md sm:rounded-3xl ${open&&!result?'':'p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]'}`}>
+    {open&&!result?<SurveyForm survey={open} th={th} answers={answers} onAnswer={(k,v)=>setAnswers(a=>({...a,[k]:v}))} onSubmit={()=>void submit()} onClose={()=>setOpen(null)} busy={busy==='answer'}/>:result&&<>
     <span className="mx-auto mb-3 block h-1.5 w-10 rounded-full bg-slate-200 sm:hidden"/>
     <div className="flex items-center justify-between"><p className="text-lg font-extrabold text-slate-900">{text((open??result)!.titleEn,(open??result)!.titleTh)}</p><button type="button" aria-label={text('Close','ปิด')} onClick={()=>{setOpen(null);setResult(null);}} className="rounded-full bg-slate-100 p-1.5 text-slate-500"><X className="h-4 w-4"/></button></div>
-    {result?<>
      {result.about==='self'&&result.mine?<>
       <p className="mt-1 text-sm text-slate-500">{text('Your answers. This is not a grade.','คำตอบของคุณ ไม่ใช่เกรด')}</p>
       <div className="mt-4"><Matrix x={axis(result,'x')} y={axis(result,'y')} dots={[{key:'me',x:result.mine.x,y:result.mine.y,tone:'now'}]}/></div>
@@ -83,13 +82,6 @@ export default function Voice(){
      </>:<p className="mt-4 flex items-center gap-2 rounded-2xl bg-emerald-50 p-4 text-sm font-semibold text-emerald-800"><CheckCircle2 className="h-5 w-5"/>{text('Thank you. Your lead only sees the team average.','ขอบคุณ หัวหน้าเห็นเฉพาะค่าเฉลี่ยของทีม')}</p>}
      {open&&<button type="button" onClick={()=>setOpen(null)} className="mt-4 w-full rounded-2xl bg-slate-100 py-3 text-sm font-bold text-slate-700">{text('Close','ปิด')}</button>}
      {!open&&result.about==='self'&&<button type="button" onClick={()=>start(result)} className="mt-4 w-full rounded-2xl bg-slate-100 py-3 text-sm font-bold text-slate-700">{text('Answer again','ตอบใหม่')}</button>}
-    </>:open&&<>
-     <p className="mt-1 text-xs text-slate-500">{text('1 = disagree · 5 = agree','1 = ไม่เห็นด้วย · 5 = เห็นด้วย')}</p>
-     <ol className="mt-4 space-y-4">{open.questions.map((q,i)=>{const k=`${q.axis}${q.n}`;return <li key={k}>
-      <p className="text-sm font-semibold text-slate-800">{i+1}. {text(q.en,q.th)}</p>
-      <div className="mt-2 grid grid-cols-5 gap-1.5">{scale.map(v=><button key={v} type="button" aria-pressed={answers[k]===v} onClick={()=>setAnswers(a=>({...a,[k]:v}))} className={`rounded-xl py-2.5 text-sm font-extrabold transition ${answers[k]===v?'bg-indigo-600 text-white shadow-md shadow-indigo-200':'bg-slate-100 text-slate-600'}`}>{v}</button>)}</div>
-     </li>;})}</ol>
-     <button type="button" disabled={!!busy||!complete} onClick={()=>void submit()} className="mt-5 flex w-full items-center justify-center gap-2 rounded-2xl bg-linear-to-r/srgb from-violet-500 to-indigo-600 py-3.5 font-extrabold text-white shadow-lg shadow-indigo-200 disabled:opacity-50">{busy==='answer'?<Loader2 className="h-5 w-5 animate-spin"/>:<CheckCircle2 className="h-5 w-5"/>}{text('Submit','ส่งคำตอบ')}</button>
     </>}
    </div>
   </div>}

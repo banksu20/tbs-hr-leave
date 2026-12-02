@@ -65,3 +65,5 @@ export const setVoiceTopic=(ids:number[],topic:string,severity:number|null)=>voi
 export const replyVoice=(ids:number[],status:string,reply:string)=>voiceCall({action:'voice-reply',ids,status,reply});
 export const openSurveyRound=(code:string)=>voiceCall({action:'voice-round-open',code});
 export const closeSurveyRound=(code:string)=>voiceCall({action:'voice-round-close',code});
+export type SurveyDraft=Pick<import('./voice').SurveyInfo,'code'|'titleEn'|'titleTh'|'xEn'|'xTh'|'yEn'|'yTh'|'questions'>;
+export const saveSurvey=(d:SurveyDraft)=>voiceCall({action:'voice-survey-save',...d});

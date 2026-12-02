@@ -23,6 +23,7 @@ const schema=z.discriminatedUnion('action',[
  z.object({action:z.literal('voice-reply'),ids:z.array(z.number().int().positive()).min(1).max(200),status:z.enum(['received','in_progress','done','not_doing']),reply:z.string().trim().max(1000).default('')}),
  z.object({action:z.literal('voice-round-open'),code:z.enum(['O1','G2','M1','M3'])}),
  z.object({action:z.literal('voice-round-close'),code:z.enum(['O1','G2','M1','M3'])}),
+ z.object({action:z.literal('voice-survey-save'),code:z.enum(['O1','G2','M1','M3']),titleEn:z.string().trim().min(1).max(80),titleTh:z.string().trim().min(1).max(80),xEn:z.string().trim().min(1).max(80),xTh:z.string().trim().min(1).max(80),yEn:z.string().trim().min(1).max(80),yTh:z.string().trim().min(1).max(80),questions:z.array(z.object({axis:z.enum(['x','y']),n:z.number().int().min(1).max(3),en:z.string().trim().min(1).max(300),th:z.string().trim().min(1).max(300)})).length(6)}),
  z.object({action:z.literal('route-map'),points:z.array(z.object({lat:z.number().min(-90).max(90),lng:z.number().min(-180).max(180),label:z.string().max(4)})).min(2).max(25)}),
  z.object({action:z.literal('attendance-fix-decide'),id:z.number().int().positive(),decision:z.enum(['approve','reject']),note:z.string().trim().max(500).default('')}),
 ]);

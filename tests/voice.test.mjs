@@ -4,6 +4,7 @@ await db.exec(readFileSync('tests/employee-cancellation.test.mjs','utf8').match(
 const files=JSON.parse(readFileSync('tests/leave-policy.test.mjs','utf8').match(/const files=(\[.*?\]);/s)[1].replaceAll("'",'"'));
 const later=readdirSync('n8n/sql').filter(f=>/^0(4[3-9]|[5-9]\d)_/.test(f)).sort().map(f=>f.replace('.sql',''));
 for(const f of [...files,...later])await db.exec(readFileSync('n8n/sql/'+f+'.sql','utf8'));
+await db.exec(readFileSync('n8n/sql/106_editable_surveys.sql','utf8'));
 const dash=async(operation,body={},token='a')=>(await q('SELECT tbs_dashboard_auth($1::jsonb) r',[JSON.stringify({operation,sessionHash:token.repeat(64),body})]))[0].r;
 const emp=async(operation,payload)=>(await q('SELECT tbs_cancellation($1,$2::jsonb) r',[operation,JSON.stringify(payload)]))[0].r;
 const P='U'+'4'.repeat(32),L='U'+'5'.repeat(32),X='U'+'6'.repeat(32),Y='U'+'3'.repeat(32),Z='U'+'2'.repeat(32);
@@ -94,4 +95,25 @@ test('team lead survey goes to people with a lead and shows the lead an average 
  assert.equal(team.count,3);assert.equal(Number(team.x),4);assert.equal(Number(team.y),2);
  const o=await dash('voice-overview');
  assert.ok(o.surveys.find(s=>s.code==='G2').responses.every(x=>x.aboutId===L));
+});
+
+test('HR edits a closed survey and the old wording is kept',async()=>{
+ const o=await dash('voice-overview');const m3=o.surveys.find(v=>v.code==='M3');
+ const questions=m3.questions.map(x=>({...x,en:x.en+' (new)',th:x.th+' ใหม่'}));
+ const body={code:'M3',titleEn:'Teamwork',titleTh:'การทำงานเป็นทีม',xEn:m3.xEn,xTh:m3.xTh,yEn:m3.yEn,yTh:m3.yTh,questions};
+ assert.equal((await dash('voice-survey-save',body,'c')).statusCode,403);
+ assert.equal((await dash('voice-survey-save',{...body,questions:questions.slice(0,5)})).statusCode,422);
+ assert.equal((await dash('voice-survey-save',{...body,titleTh:' '})).statusCode,422);
+ const saved=await dash('voice-survey-save',body);
+ const n=saved.surveys.find(v=>v.code==='M3');
+ assert.equal(n.titleEn,'Teamwork');
+ assert.ok(n.questions.every(x=>x.en.endsWith('(new)')));
+ const [e]=await q("SELECT before->>'titleEn' b,after->>'titleEn' a,edited_by FROM tbs_survey_edits WHERE code='M3'");
+ assert.deepEqual(e,{b:m3.titleEn,a:'Teamwork',edited_by:'hr'});
+ await dash('voice-survey-save',body);
+ assert.equal((await q("SELECT count(*)::int c FROM tbs_survey_edits"))[0].c,1);
+ await dash('voice-round-open',{code:'M3'});
+ assert.equal((await dash('voice-survey-save',body)).statusCode,409);
+ await dash('voice-round-close',{code:'M3'});
+ assert.equal((await dash('voice-round-open',{code:'Q9'})).statusCode,404);
 });

@@ -60,6 +60,7 @@ window.fetch=async(input,init)=>{
   if(b.action==='voice-reply')items.filter(i=>b.ids.includes(i.id)).forEach(i=>{i.status=b.status;if(b.reply){i.reply=b.reply;i.repliedBy='hr';i.repliedAt=new Date().toISOString();i.seen=false;}});
   if(b.action==='voice-round-open')rounds[b.code]={id:++rid,openedAt:new Date().toISOString(),openedBy:'hr',closedAt:null};
   if(b.action==='voice-round-close')rounds[b.code].closedAt=new Date().toISOString();
+  if(b.action==='voice-survey-save'){const i=surveys.findIndex(x=>x.code===b.code);const {action:_,...rest}=b;surveys[i]={...surveys[i],...rest};}
   return json(overview());
  }
  return json({ok:false,error:'Unknown demo call'},404);

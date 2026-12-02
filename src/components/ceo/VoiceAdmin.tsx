@@ -1,10 +1,11 @@
 import {useCallback,useEffect,useMemo,useState} from 'react';
-import {ClipboardList,Loader2,Lock,MessageCircleHeart,Power,Reply,Search,Tag,UserPlus,X} from 'lucide-react';
+import {ClipboardList,Eye,Loader2,Pencil,Lock,MessageCircleHeart,Power,Reply,Search,Tag,UserPlus,X} from 'lucide-react';
 import {useDashboardText} from '@/hooks/useDashboardText';
 import {useLanguage} from '@/hooks/useLanguage';
 import Matrix,{type MatrixDot} from '@/components/Matrix';
 import {quadrant,type VoiceStatus} from '@/lib/voice';
-import {closeSurveyRound,loadVoiceOverview,openSurveyRound,replyVoice,saveVoiceOn,saveVoiceTester,setVoiceTopic,type AdminSurvey,type AdminVoiceItem,type VoiceOverview} from '@/lib/hrAdmin';
+import SurveyEditor from './SurveyEditor';
+import {saveSurvey,closeSurveyRound,loadVoiceOverview,openSurveyRound,replyVoice,saveVoiceOn,saveVoiceTester,setVoiceTopic,type AdminSurvey,type AdminVoiceItem,type VoiceOverview} from '@/lib/hrAdmin';
 
 type Group={key:string;topic:string|null;items:AdminVoiceItem[];people:number;severity:number|null;score:number;status:VoiceStatus};
 type Draft={ids:number[];title:string;status:VoiceStatus;reply:string};
@@ -18,6 +19,7 @@ export default function VoiceAdmin(){
  const dt=useDashboardText();
  const {language}=useLanguage();const th=language==='th';
  const [data,setData]=useState<VoiceOverview|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(''),[tab,setTab]=useState<'open'|'closed'>('open'),[draft,setDraft]=useState<Draft|null>(null),[topics,setTopics]=useState<Record<number,string>>({}),[adding,setAdding]=useState(false),[query,setQuery]=useState(''),[view,setView]=useState<string|null>(null),[picked,setPicked]=useState<string|null>(null);
+ const [editor,setEditor]=useState<{code:string;mode:'edit'|'preview'}|null>(null);
  useEffect(()=>{loadVoiceOverview().then(setData).catch(e=>setError((e as Error).message));},[]);
  useEffect(()=>{if(!draft&&!adding)return;const k=(e:KeyboardEvent)=>{if(e.key==='Escape'){setDraft(null);setAdding(false);}};window.addEventListener('keydown',k);return()=>window.removeEventListener('keydown',k);},[draft,adding]);
  const act=useCallback(async(key:string,fn:()=>Promise<VoiceOverview>)=>{setBusy(key);setError('');try{setData(await fn());return true;}catch(e){setError((e as Error).message);return false;}finally{setBusy('');}},[]);
@@ -94,7 +96,12 @@ export default function VoiceAdmin(){
      <button type="button" disabled={!!busy} onClick={()=>void act(`r-${v.code}`,()=>on?closeSurveyRound(v.code):openSurveyRound(v.code))} className={`flex-1 rounded-xl py-2 text-xs font-bold disabled:opacity-50 ${on?'bg-slate-100 text-slate-700':'bg-indigo-600 text-white'}`}>{busy===`r-${v.code}`?<Loader2 className="mx-auto h-4 w-4 animate-spin"/>:on?dt('Close survey'):v.round?dt('Send new round'):dt('Send to staff')}</button>
      {!!answered&&<button type="button" onClick={()=>{setPicked(null);setView(view===v.code?null:v.code);}} className="flex-1 rounded-xl bg-slate-900 py-2 text-xs font-bold text-white">{view===v.code?dt('Hide results'):dt('Results')}</button>}
     </div>
+    <div className="mt-2 flex gap-2">
+     <button type="button" onClick={()=>setEditor({code:v.code,mode:'preview'})} className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-indigo-50 py-2 text-xs font-bold text-indigo-700"><Eye className="h-3.5 w-3.5"/>{dt('Preview')}</button>
+     <button type="button" disabled={on} title={on?dt('This survey is open. Close it before editing.'):undefined} onClick={()=>setEditor({code:v.code,mode:'edit'})} className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-slate-100 py-2 text-xs font-bold text-slate-700 disabled:opacity-40"><Pencil className="h-3.5 w-3.5"/>{dt('Edit')}</button>
+    </div>
    </div>;})}</div>
+   {(()=>{const e=editor&&data.surveys.find(v=>v.code===editor.code);if(!e)return null;return <SurveyEditor key={e.code} survey={e} about={e.about} mode={editor!.mode} locked={!!e.round&&!e.round.closedAt} busy={busy==='survey'} onClose={()=>setEditor(null)} onSave={d=>void act('survey',()=>saveSurvey(d)).then(ok=>{if(ok)setEditor(null);})}/>;})()}
    {current&&<Results survey={current} scores={data.scores} picked={picked} onPick={setPicked}/>}
   </section>
 
