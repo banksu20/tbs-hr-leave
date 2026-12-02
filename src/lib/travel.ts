@@ -43,20 +43,27 @@ export function currentPosition():Promise<Fix>{
 }
 
 const toBase64=(blob:Blob)=>new Promise<string>((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result).split(',')[1]??'');r.onerror=()=>reject(r.error);r.readAsDataURL(blob);});
+export const RECEIPT_LIMIT=3000000;
 export async function prepareFile(file:File):Promise<{mime:string;content:string;preview:string}>{
  if(file.type==='application/pdf'){
-  if(file.size>2097152)throw new TravelError('PDF must be 2 MB or smaller.',422);
+  if(file.size>RECEIPT_LIMIT)throw new TravelError('PDF must be 3 MB or smaller.',422);
   return {mime:file.type,content:await toBase64(file),preview:''};
  }
  if(!file.type.startsWith('image/'))throw new TravelError('Use a photo or a PDF.',422);
+ if((file.type==='image/jpeg'||file.type==='image/png')&&file.size>0&&file.size<=RECEIPT_LIMIT)return {mime:file.type,content:await toBase64(file),preview:URL.createObjectURL(file)};
  const bitmap=await createImageBitmap(file).catch(()=>{throw new TravelError('This photo could not be opened. Try taking it again.',422);});
- const scale=Math.min(1,1600/Math.max(bitmap.width,bitmap.height));
- const canvas=document.createElement('canvas');canvas.width=Math.round(bitmap.width*scale);canvas.height=Math.round(bitmap.height*scale);
- canvas.getContext('2d')!.drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close?.();
- for(const q of [0.82,0.7,0.55]){
-  const blob=await new Promise<Blob|null>(r=>canvas.toBlob(r,'image/jpeg',q));
-  if(blob&&blob.size<=2097152)return {mime:'image/jpeg',content:await toBase64(blob),preview:URL.createObjectURL(blob)};
- }
+ try{
+  for(const side of [Infinity,4000,3000]){
+   const scale=Math.min(1,side/Math.max(bitmap.width,bitmap.height));
+   const canvas=document.createElement('canvas');canvas.width=Math.round(bitmap.width*scale);canvas.height=Math.round(bitmap.height*scale);
+   const ctx=canvas.getContext('2d');if(!ctx)continue;
+   ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
+   for(const q of [0.92,0.85,0.75]){
+    const blob=await new Promise<Blob|null>(r=>canvas.toBlob(r,'image/jpeg',q));
+    if(blob&&blob.size<=RECEIPT_LIMIT)return {mime:'image/jpeg',content:await toBase64(blob),preview:URL.createObjectURL(blob)};
+   }
+  }
+ }finally{bitmap.close?.();}
  throw new TravelError('This photo is too large.',422);
 }
 export const money=(n:number|string)=>Number(n).toLocaleString('en-US',{minimumFractionDigits:0,maximumFractionDigits:2});

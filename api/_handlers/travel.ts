@@ -7,7 +7,7 @@ const time=z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 const id=z.number().int().positive();
 const manual=z.string().trim().min(5).max(300).optional();
 const readShape=z.object({amount:z.number().positive().max(100000).nullable(),date:z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),kind:z.enum(['toll','parking','grab','taxi','other']).nullable(),time:z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable(),isReceipt:z.boolean().nullable(),merchant:z.string().max(120).nullable(),ref:z.string().max(60).nullable()});
-const file={mime:z.enum(['image/jpeg','image/png','application/pdf']),content:z.string().min(10).max(2800000)};
+const file={mime:z.enum(['image/jpeg','image/png','application/pdf']),content:z.string().min(10).max(4000004)};
 const schema=z.discriminatedUnion('action',[
  z.object({action:z.literal('place'),query:z.string().trim().min(2).max(2000)}),
  z.object({action:z.literal('start'),purpose:z.enum(['deal','care']),dealRef:z.string().trim().max(120).default(''),mode:z.enum(['car','motorcycle','grab','taxi']),startFrom:z.enum(['office','home']),clientName:z.string().trim().min(1).max(160),destLat:lat,destLng:lng,destLabel:z.string().max(300).default(''),appointment:time,lat:lat.optional(),lng:lng.optional(),accuracy:acc}),
@@ -34,7 +34,7 @@ const call=async(operation:string,payload:Record<string,unknown>)=>one(await n8n
 function fileOk(mime:string,content:string){
  const f=Buffer.from(content,'base64');
  const magic=mime==='application/pdf'?f.subarray(0,5).toString()==='%PDF-':mime==='image/png'?f.subarray(0,8).toString('hex')==='89504e470d0a1a0a':f.subarray(0,3).toString('hex')==='ffd8ff';
- return magic&&f.length>0&&f.length<=2097152?f.toString('base64'):null;
+ return magic&&f.length>0&&f.length<=3000000?f.toString('base64'):null;
 }
 
 export default async function handler(req:VercelRequest,res:VercelResponse){
@@ -59,7 +59,7 @@ export default async function handler(req:VercelRequest,res:VercelResponse){
   const b=p.data;
   if(b.action==='place')return json(res,200,{ok:true,places:await findPlaces(b.query)});
   if(b.action==='receipt-read'){
-   const content=fileOk(b.mime,b.content);if(!content)return json(res,422,{error:'Use a photo or PDF up to 2 MB.'});
+   const content=fileOk(b.mime,b.content);if(!content)return json(res,422,{error:'Use a photo or PDF up to 3 MB.'});
    const read=tidy(await readReceipt(b.mime,content));
    return json(res,200,{ok:true,read,readSig:signRead(content,read)});
   }
@@ -88,7 +88,7 @@ export default async function handler(req:VercelRequest,res:VercelResponse){
    const fix=b.manualReason?{lat:here.lat,lng:here.lng,accuracy:undefined,manualReason:b.manualReason}:{manualReason:undefined};
    out=await call(b.action==='arrive'?'travel-arrive':'travel-return',{...b,...fix,accountId,km,...extra});
   }else if(b.action==='receipt-add'){
-   const content=fileOk(b.mime,b.content);if(!content)return json(res,422,{error:'Use a photo or PDF up to 2 MB.'});
+   const content=fileOk(b.mime,b.content);if(!content)return json(res,422,{error:'Use a photo or PDF up to 3 MB.'});
    const read=signedRead(content,b.read as ReceiptRead|undefined,b.readSig)??tidy(await readReceipt(b.mime,content));
    const {read:_read,readSig:_sig,...rest}=b;void _read;void _sig;
    out=await call('travel-receipt-add',{...rest,accountId,content,amount:b.amount.toFixed(2),readAmount:read.amount!=null?read.amount.toFixed(2):'',readDate:read.date??'',readTime:read.time??'',readKind:read.kind??'',readMerchant:read.merchant??'',readRef:read.ref??'',readIsReceipt:read.isReceipt==null?'':String(read.isReceipt)});
