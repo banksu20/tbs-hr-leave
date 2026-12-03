@@ -265,3 +265,29 @@ test('staff see the reimbursement form for their own trip only, and accounting f
  assert.deepEqual(buttons.map(x=>x.uri.split('/travel')[1]),[`?form=${c}`,`?fix=${c}`]);
  assert.ok(buttons.every(x=>x.label.length<=40));
 });
+
+test('each client keeps its own quotation number in the CRM format',async()=>{
+ await q("UPDATE tbs_trips SET status='cancelled' WHERE user_id=$1 AND status='open'",[S]);
+ const old=(await q("INSERT INTO tbs_trips(user_id,trip_date,purpose,deal_ref,mode,start_from,rate,status) VALUES($1,'2026-08-01','deal','q2026-2001','car','office',7,'paid') RETURNING id",[S]))[0].id;
+ await q("INSERT INTO tbs_trip_stops(trip_id,seq,client_name,lat,lng) VALUES($1,1,'Old client',13.8,100.6)",[old]);
+ const jobs=async()=>(await q('SELECT count(*)::int n FROM tbs_sync_jobs'))[0].n,before=await jobs();
+ for(let i=0;i<2;i++)await db.exec(readFileSync('n8n/sql/112_quotation_per_client.sql','utf8'));
+ const stops=async id=>(await q('SELECT client_name c,quotation_no n FROM tbs_trip_stops WHERE trip_id=$1 ORDER BY seq',[id])).map(x=>[x.c,x.n]);
+ assert.deepEqual(await stops(old),[['Old client','Q2026/2001']]);
+ for(const [typed,saved] of [['Q2026/2000','Q2026/2000'],[' q 2026 / 2000 ','Q2026/2000'],['q2026-2000','Q2026/2000'],['Q20262000','Q2026/2000'],['2026/2000','Q2026/2000'],['QT-2026-118','QT-2026-118'],['D-1','D-1'],['0812345678','0812345678'],['  ',null],[null,null]])
+  assert.equal((await q('SELECT tbs_quotation_no($1) v',[typed]))[0].v,saved);
+ const at={destLat:13.8,destLng:100.6};
+ let st=await emp('travel-start',{accountId:S,purpose:'deal',dealRef:'q2026-2000',mode:'car',startFrom:'office',clientName:'  ACME   Co ',appointment:'14:00',...at});
+ const id=st.trip.id;assert.equal(st.trip.dealRef,'Q2026/2000');assert.deepEqual(st.trip.clients,['ACME Co']);
+ st=await emp('travel-add-stop',{accountId:S,tripId:id,clientName:'Beta',dealRef:'2026/2005',...at});
+ assert.equal(st.ok,true);assert.equal(st.trip.dealRef,'Q2026/2000, Q2026/2005');
+ st=await emp('travel-add-stop',{accountId:S,tripId:id,clientName:'Gamma',...at});
+ assert.equal(st.trip.dealRef,'Q2026/2000, Q2026/2005');
+ assert.deepEqual(await stops(id),[['ACME Co','Q2026/2000'],['Beta','Q2026/2005'],['Gamma',null]]);
+ assert.equal((await emp('travel-add-stop',{accountId:'U'+'0'.repeat(32),tripId:id,clientName:'X',dealRef:'Q2026/1',...at})).ok,false);
+ assert.equal(await jobs(),before);
+ await emp('travel-cancel',{accountId:S,tripId:id});
+ st=await emp('travel-start',{accountId:S,purpose:'care',mode:'car',startFrom:'office',clientName:'Delta',appointment:'14:00',...at});
+ assert.equal(st.trip.dealRef,null);assert.deepEqual(await stops(st.trip.id),[['Delta',null]]);
+ await emp('travel-cancel',{accountId:S,tripId:st.trip.id});
+});
