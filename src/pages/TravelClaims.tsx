@@ -192,7 +192,7 @@ function ReceiptSheet({trip,receipt,text,run,onClose}:{trip:TripDetail;receipt:T
 type Node={key:string;title:string;sub?:string;icon:React.ReactNode;state:'done'|'next'|'todo';at?:string;leg?:{km:number;amount:number;capped:boolean};stopId?:number;manual?:boolean};
 
 function OpenTrip({trip,text,run,onForm}:{trip:TripDetail;text:T;run:Run;onForm:()=>void}){
- const [adding,setAdding]=useState(false),[client,setClient]=useState(''),[dealRef,setDealRef]=useState(''),[place,setPlace]=useState<Place|null>(null),[confirmCancel,setConfirmCancel]=useState(false);
+ const [adding,setAdding]=useState(false),[client,setClient]=useState(''),[place,setPlace]=useState<Place|null>(null),[confirmCancel,setConfirmCancel]=useState(false);
  const [noGps,setNoGps]=useState<{action:'arrive'|'return';stopId?:number;forgot?:boolean}|null>(null),[reason,setReason]=useState('');
  const last=trip.points[trip.points.length-1];
  const back=last?.kind==='return_office';
@@ -206,7 +206,7 @@ function OpenTrip({trip,text,run,onForm}:{trip:TripDetail;text:T;run:Run;onForm:
  const arrive=(stopId:number)=>run(async()=>{const p=await locate({action:'arrive',stopId});return gpsCheck(p,()=>travelAction('arrive',{tripId:trip.id,stopId,prevPointId:last.id,...p}));});
  const ret=()=>run(async()=>{const p=await locate({action:'return'});return gpsCheck(p,()=>travelAction('return',{tripId:trip.id,prevPointId:last.id,...p}));});
  const withoutGps=()=>run(async()=>{const s=await travelAction(noGps!.action,{tripId:trip.id,prevPointId:last.id,...(noGps!.stopId!=null?{stopId:noGps!.stopId}:{}),manualReason:reason.trim()});setNoGps(null);setReason('');return s;});
- const addStop=()=>run(async()=>{const s=await travelAction('add-stop',{tripId:trip.id,dealRef:trip.purpose==='deal'?dealRef:'',clientName:client.trim(),destLat:place!.lat,destLng:place!.lng,destLabel:place!.label});setAdding(false);setClient('');setDealRef('');setPlace(null);return s;});
+ const addStop=()=>run(async()=>{const s=await travelAction('add-stop',{tripId:trip.id,clientName:client.trim(),destLat:place!.lat,destLng:place!.lng,destLabel:place!.label});setAdding(false);setClient('');setPlace(null);return s;});
  const legTo=(pointId?:number)=>pointId==null?undefined:trip.legs.find(l=>l.to===pointId);
  const startPoint=trip.points[0];
  const nodes:Node[]=[
@@ -260,7 +260,6 @@ function OpenTrip({trip,text,run,onForm}:{trip:TripDetail;text:T;run:Run;onForm:
    {adding&&<div className="mt-5 space-y-3 rounded-2xl bg-slate-50 p-4">
     <p className="text-sm font-bold text-slate-800">{text('Next client','ลูกค้ารายต่อไป')}</p>
     <div className="relative"><Briefcase className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-slate-400"/><input value={client} maxLength={160} onChange={e=>setClient(e.target.value)} placeholder={text('Client','ลูกค้า')} className={input+' bg-white pl-10'}/></div>
-    {trip.purpose==='deal'&&<input value={dealRef} maxLength={120} onChange={e=>setDealRef(e.target.value)} aria-label={text('Deal or quotation no. (optional)','เลขดีลหรือใบเสนอราคา (ไม่บังคับ)')} placeholder={text('Deal or quotation no. (optional)','เลขดีลหรือใบเสนอราคา (ไม่บังคับ)')} className={input+' bg-white'}/>}
     <PlacePicker text={text} value={place} onChange={setPlace}/>
     <div className="flex gap-2"><button type="button" disabled={!client.trim()||!place} onClick={()=>void addStop()} className="flex-1 rounded-2xl bg-sky-600 py-3 text-sm font-bold text-white disabled:bg-slate-300">{text('Add client','เพิ่มลูกค้า')}</button><button type="button" onClick={()=>setAdding(false)} className="rounded-2xl bg-white px-5 text-sm font-semibold text-slate-600 ring-1 ring-slate-200">{text('Cancel','ยกเลิก')}</button></div>
    </div>}
