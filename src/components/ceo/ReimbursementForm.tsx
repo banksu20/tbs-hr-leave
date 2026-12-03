@@ -1,16 +1,17 @@
-import {useEffect,useMemo,useState} from 'react';
+import {useEffect,useMemo,useState,type ReactNode} from 'react';
 import {createPortal} from 'react-dom';
-import {AlertTriangle,ArrowLeft,CheckCircle2,FileText,Loader2,Mail,MailCheck,Plus,Printer,RotateCcw,Save,Trash2} from 'lucide-react';
+import {AlertTriangle,ArrowLeft,CheckCircle2,FileText,Loader2,Mail,MailCheck,Plus,Printer,RotateCcw,Save,Trash2,ZoomIn,ZoomOut} from 'lucide-react';
 import {useDashboardText} from '@/hooks/useDashboardText';
 import {useLanguage} from '@/hooks/useLanguage';
-import {adminReceiptUrl,emailTravelForm,loadTravelForm,resetTravelForm,saveTravelForm,type Evidence,type FormRoute,type FormRow,type ReimbursementForm as Form,type TravelFormData} from '@/lib/hrAdmin';
+import {adminReceiptUrl,emailTravelForm,formNumbers,loadTravelForm,resetTravelForm,saveTravelForm,type Evidence,type FormRoute,type FormRow,type ReimbursementForm as Form,type TravelFormData} from '@/lib/hrAdmin';
 import {bahtText} from '@/lib/bahtText';
 import {accountText,bankEn,banks} from '@/lib/banks';
 import {F,dmy,enDate,fmt,num,routeLegend,routeTitle,thDate} from '@/lib/reimbursementText';
 import {routeLink,routeMap} from '@/lib/routeMap';
+import {loadOwnForm,ownRouteImage,receiptUrl} from '@/lib/travel';
 
 const css=`
-.rf-overlay{position:fixed;inset:0;height:100dvh;z-index:60;overflow:auto;background:#e2e8f0}
+.rf-overlay{position:fixed;inset:0;height:100dvh;max-height:none!important;z-index:60;overflow:auto;background:#e2e8f0}
 .rf-sheet{width:210mm;height:297mm;margin:0 auto 24px;padding:12mm 14mm;box-sizing:border-box;background:#fff;color:#000;box-shadow:0 4px 24px rgba(15,23,42,.15);overflow:hidden;font-size:12.5px;line-height:1.55;font-family:'Sarabun','TH Sarabun New',Tahoma,sans-serif}
 .rf-in{border:0;border-bottom:1px dotted #94a3b8;background:#f8fafc;padding:0 3px;font:inherit;color:inherit;min-width:0}
 .rf-in:focus{outline:2px solid #0ea5e9;background:#fff}
@@ -20,6 +21,10 @@ const css=`
 .rf-table th{font-weight:600;text-align:center;line-height:1.25}
 .rf-table th small{display:block;font-size:10px;font-weight:600}
 .rf-table td .rf-in{width:100%;background:transparent;border-bottom:0}
+.rf-read .rf-screen,.rf-read select.rf-in{display:none!important}
+.rf-read .rf-print{display:inline}
+.rf-read .rf-in{border:0;background:transparent;padding:0;font-size:inherit!important;min-height:0!important;line-height:inherit;height:auto;appearance:none;pointer-events:none;color:#000;opacity:1;-webkit-text-fill-color:#000}
+.rf-read fieldset{display:contents}
 @page{size:A4;margin:0}
 @media print{
  html,body{background:#fff!important}
@@ -38,21 +43,27 @@ function DateField({value,onChange,show}:{value:string|null;onChange:(v:string|n
  return <><input type="date" className="rf-in rf-screen" value={value??''} onChange={e=>onChange(e.target.value||null)}/><span className="rf-print">{show(value)}</span></>;
 }
 
-function EvidenceCard({e}:{e:Evidence}){
+function Shot({id,alt,own}:{id:string;alt:string;own:boolean}){
+ const [src,setSrc]=useState(own?'':adminReceiptUrl(id));
+ useEffect(()=>{if(!own)return;let on=true,url='';receiptUrl(id).then(u=>{url=u;if(on)setSrc(u);else URL.revokeObjectURL(u);}).catch(()=>undefined);return ()=>{on=false;if(url)URL.revokeObjectURL(url);};},[id,own]);
+ return src?<img src={src} alt={alt} style={{maxWidth:'100%',maxHeight:'100%',objectFit:'contain'}}/>:<Loader2 className="animate-spin" style={{width:20,height:20}}/>;
+}
+
+function EvidenceCard({e,own}:{e:Evidence;own:boolean}){
  const dt=useDashboardText();
  const head=e.proofOf?`${F.proof} #${e.proofOf} · ${dmy(e.date)}`:`#${e.n} · ${dmy(e.date)} · ${F.kinds[e.kind]??e.kind}${e.merchant?` · ${e.merchant}`:''} · ฿${fmt(e.amount)}`;
  return <div style={{border:'1px solid #000',display:'flex',flexDirection:'column',minHeight:0}}>
   <div style={{borderBottom:'1px solid #000',padding:'2px 6px',fontWeight:600,fontSize:11.5}}>{head}</div>
   <div style={{flex:1,minHeight:0,display:'grid',placeItems:'center',padding:4}}>
    {e.mime==='application/pdf'?<div style={{textAlign:'center',fontSize:11}}><FileText style={{margin:'0 auto',width:28,height:28}}/><p>{F.pdf}</p><a className="rf-screen" href={adminReceiptUrl(e.id)} target="_blank" rel="noreferrer" style={{color:'#0369a1',textDecoration:'underline'}}>{dt('Open PDF')}</a></div>
-    :<img src={adminReceiptUrl(e.id)} alt={head} style={{maxWidth:'100%',maxHeight:'100%',objectFit:'contain'}}/>}
+    :<Shot id={e.id} alt={head} own={own}/>}
   </div>
  </div>;
 }
 
-function RouteCard({r}:{r:FormRoute}){
+function RouteCard({r,own}:{r:FormRoute;own:boolean}){
  const [img,setImg]=useState<string|null>(null);
- useEffect(()=>{let on=true;routeMap(r).then(v=>{if(on)setImg(v);}).catch(()=>{if(on)setImg('');});return ()=>{on=false;};},[r]);
+ useEffect(()=>{let on=true;routeMap(r,own?ownRouteImage:undefined).then(v=>{if(on)setImg(v);}).catch(()=>{if(on)setImg('');});return ()=>{on=false;};},[r,own]);
  return <div style={{border:'1px solid #000',display:'flex',flexDirection:'column',minHeight:0}}>
   <div style={{borderBottom:'1px solid #000',padding:'2px 6px',fontWeight:600,fontSize:11.5}}>{routeTitle(r)}</div>
   <div style={{flex:1,minHeight:0,display:'grid',placeItems:'center',padding:4}}>{img?<img src={img} alt={routeTitle(r)} style={{maxWidth:'100%',maxHeight:'100%',objectFit:'contain'}}/>:img===null?<Loader2 className="animate-spin" style={{width:20,height:20}}/>:'-'}</div>
@@ -60,11 +71,12 @@ function RouteCard({r}:{r:FormRoute}){
  </div>;
 }
 
-export default function ReimbursementForm({month,userId,onClose}:{month:string;userId:string;onClose:()=>void}){
+export default function ReimbursementForm({month,userId,ownTrip,action,onClose}:{month:string;userId:string;ownTrip?:number;action?:ReactNode;onClose:()=>void}){
+ const own=ownTrip!=null;
  const dt=useDashboardText();const {language}=useLanguage();
  const [data,setData]=useState<TravelFormData|null>(null),[form,setForm]=useState<Form|null>(null),[dirty,setDirty]=useState(false),[busy,setBusy]=useState(''),[error,setError]=useState(''),[confirmReset,setConfirmReset]=useState(false),[confirmMail,setConfirmMail]=useState(false),[sent,setSent]=useState('');
  const take=(d:TravelFormData)=>{setData(d);setForm(d.form);setDirty(false);};
- useEffect(()=>{loadTravelForm(month,userId).then(take).catch(e=>setError((e as Error).message));},[month,userId]);
+ useEffect(()=>{(ownTrip!=null?loadOwnForm(ownTrip).then(formNumbers):loadTravelForm(month,userId)).then(take).catch(e=>setError((e as Error).message));},[month,userId,ownTrip]);
  useEffect(()=>{const k=(e:KeyboardEvent)=>{if(e.key==='Escape'&&!dirty)onClose();};window.addEventListener('keydown',k);return ()=>window.removeEventListener('keydown',k);},[dirty,onClose]);
  const set=<K extends keyof Form>(k:K,v:Form[K])=>{setForm(f=>f&&{...f,[k]:v});setDirty(true);};
  const setRow=(i:number,patch:Partial<FormRow>)=>{setForm(f=>f&&{...f,rows:f.rows.map((r,j)=>j===i?{...r,...patch}:r)});setDirty(true);};
@@ -84,15 +96,17 @@ export default function ReimbursementForm({month,userId,onClose}:{month:string;u
   }catch(e){setError((e as Error).message);}finally{setBusy('');}
  };
  const print=async()=>{if(dirty&&!await save())return;setTimeout(()=>window.print(),300);};
- const [fit,setFit]=useState(1);
+ const [fitted,setFit]=useState(1),[big,setBig]=useState(false);
+ const fit=big?1:fitted;
  useEffect(()=>{const f=()=>setFit(Math.min(1,(window.innerWidth-16)/794));f();window.addEventListener('resize',f);return ()=>window.removeEventListener('resize',f);},[]);
- const monthLabel=new Date(`${month}-01T00:00:00Z`).toLocaleDateString(language==='th'?'th-TH':'en-GB',{month:'long',year:'numeric',timeZone:'UTC'});
+ const shownMonth=data?.month||month;
+ const monthLabel=!shownMonth?'':new Date(`${shownMonth}-01T00:00:00Z`).toLocaleDateString(language==='th'?'th-TH':'en-GB',{month:'long',year:'numeric',timeZone:'UTC'});
  const when=(at:string)=>new Date(at).toLocaleString(language==='th'?'th-TH':'en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Bangkok'});
  const pad=Math.max(0,11-(form?.rows.length??0));
  const pages=chunk(data?.evidence??[],4);
  const mapPages=chunk(data?.routes??[],2);
  const inp=(k:'nameTh'|'nameEn'|'position'|'department'|'approver',w:string)=><input className="rf-in" style={{width:w}} value={form?.[k]??''} onChange={e=>set(k,e.target.value)}/>;
- const shell=<div className="rf-overlay" role="dialog" aria-modal="true" aria-label={dt('Reimbursement form')}>
+ const shell=<div className={own?'rf-overlay rf-read':'rf-overlay'} role="dialog" aria-modal="true" aria-label={dt('Reimbursement form')}>
   <style>{css}</style>
   <div className="rf-toolbar sticky top-0 z-10 mb-4 border-b border-slate-200 bg-white/95 px-3 py-3 shadow-xs backdrop-blur sm:mb-6 sm:px-4">
    <div className="mx-auto max-w-4xl">
@@ -102,8 +116,9 @@ export default function ReimbursementForm({month,userId,onClose}:{month:string;u
       <p className="text-[11px] font-semibold tracking-wide text-slate-500 uppercase">{dt('Reimbursement form')} · {monthLabel}</p>
       <p className="truncate text-base font-bold text-slate-900">{form?(form.nameTh||form.nameEn):dt('Loading…')}</p>
      </div>
-     <span className={`hidden shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold sm:inline-block ${dirty?'bg-amber-50 text-amber-800':'bg-slate-100 text-slate-600'}`}>{dirty?dt('Unsaved changes'):data?.saved?dt('Saved by {0}',[data.saved.updatedBy]):dt('Filled from the claims')}</span>
+     {own?<button type="button" onClick={()=>setBig(b=>!b)} className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700">{big?<ZoomOut className="h-4 w-4"/>:<ZoomIn className="h-4 w-4"/>}{big?dt('Fit'):dt('Enlarge')}</button>:<span className={`hidden shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold sm:inline-block ${dirty?'bg-amber-50 text-amber-800':'bg-slate-100 text-slate-600'}`}>{dirty?dt('Unsaved changes'):data?.saved?dt('Saved by {0}',[data.saved.updatedBy]):dt('Filled from the claims')}</span>}
     </div>
+    {own?<><p className="mt-2 text-xs text-slate-500">{dt('Preview of this trip. Accounting puts all your trips for the month on one form.')}</p>{error&&<p role="alert" className="mt-2 rounded-lg bg-rose-50 p-2.5 text-sm text-rose-700">{error}</p>}{form&&action&&<div className="mt-2">{action}</div>}</>:<>
     <div className="mt-2 grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:items-center sm:justify-end">
      {confirmReset?<div className="col-span-3 flex flex-wrap items-center gap-2 sm:mr-auto"><span className="text-sm text-slate-700">{dt('Replace your edits with a fresh copy from the claims?')}</span><button type="button" disabled={!!busy} onClick={()=>{setConfirmReset(false);void run('reset',()=>resetTravelForm(month,userId));}} className="rounded-lg bg-rose-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">{dt('Yes, start over')}</button><button type="button" onClick={()=>setConfirmReset(false)} className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100">{dt('Cancel')}</button></div>
       :<button type="button" disabled={!data?.saved||!!busy} onClick={()=>setConfirmReset(true)} className="col-span-3 inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold text-slate-500 hover:bg-slate-100 disabled:hidden sm:order-first sm:mr-auto"><RotateCcw className="h-3.5 w-3.5"/>{dt('Start over from claims')}</button>}
@@ -118,9 +133,10 @@ export default function ReimbursementForm({month,userId,onClose}:{month:string;u
     {data&&!data.mailTo&&<p className="mt-2 text-xs text-slate-500">{dt('Email is off: no accounting email is set. HR or an admin can add it in Travel claims → Settings.')}</p>}
     {error&&<p role="alert" className="mt-2 rounded-lg bg-rose-50 p-2.5 text-sm text-rose-700">{error}</p>}
     {data?.payeeMissing&&<p className="mt-2 flex items-center gap-2 rounded-lg bg-amber-50 p-2.5 text-sm text-amber-900"><AlertTriangle className="h-4 w-4 shrink-0"/>{dt('This person has not added their ID and bank details yet. Fill them in here and save; they will be remembered.')}</p>}
+    </>}
    </div>
   </div>
-  {!form?<p className="flex items-center justify-center gap-2 p-10 text-sm text-slate-600">{error?'':<><Loader2 className="h-4 w-4 animate-spin"/>{dt('Loading…')}</>}</p>:<>
+  {!form?<p className="flex items-center justify-center gap-2 p-10 text-sm text-slate-600">{error?'':<><Loader2 className="h-4 w-4 animate-spin"/>{dt('Loading…')}</>}</p>:<fieldset disabled={own} style={{display:'contents'}}>
    <section className="rf-sheet" style={{zoom:fit}}>
     <div style={{display:'flex',alignItems:'flex-start',gap:12}}>
      <img src="/tbs-icon.png" alt="TBS" style={{height:56}}/>
@@ -164,14 +180,14 @@ export default function ReimbursementForm({month,userId,onClose}:{month:string;u
     </div>
    </section>
    {pages.map((p,i)=><section key={i} className="rf-sheet" style={{display:'flex',flexDirection:'column',zoom:fit}}>
-    <div style={{display:'flex',justifyContent:'space-between',fontWeight:700,borderBottom:'2px solid #000',paddingBottom:4,marginBottom:8}}><span>{F.evidence}</span><span>{form.nameTh} · {month} · {i+1}/{pages.length}</span></div>
-    <div style={{flex:1,minHeight:0,display:'grid',gridTemplateColumns:'1fr 1fr',gridTemplateRows:'1fr 1fr',gap:8}}>{p.map(e=><EvidenceCard key={e.id} e={e}/>)}</div>
+    <div style={{display:'flex',justifyContent:'space-between',fontWeight:700,borderBottom:'2px solid #000',paddingBottom:4,marginBottom:8}}><span>{F.evidence}</span><span>{form.nameTh} · {shownMonth} · {i+1}/{pages.length}</span></div>
+    <div style={{flex:1,minHeight:0,display:'grid',gridTemplateColumns:'1fr 1fr',gridTemplateRows:'1fr 1fr',gap:8}}>{p.map(e=><EvidenceCard key={e.id} e={e} own={own}/>)}</div>
    </section>)}
    {mapPages.map((p,i)=><section key={'map'+i} className="rf-sheet" style={{display:'flex',flexDirection:'column',zoom:fit}}>
-    <div style={{display:'flex',justifyContent:'space-between',fontWeight:700,borderBottom:'2px solid #000',paddingBottom:4,marginBottom:8}}><span>{F.map}</span><span>{form.nameTh} · {month} · {i+1}/{mapPages.length}</span></div>
-    <div style={{flex:1,minHeight:0,display:'grid',gridTemplateRows:'1fr 1fr',gap:8}}>{p.map(r=><RouteCard key={r.id} r={r}/>)}</div>
+    <div style={{display:'flex',justifyContent:'space-between',fontWeight:700,borderBottom:'2px solid #000',paddingBottom:4,marginBottom:8}}><span>{F.map}</span><span>{form.nameTh} · {shownMonth} · {i+1}/{mapPages.length}</span></div>
+    <div style={{flex:1,minHeight:0,display:'grid',gridTemplateRows:'1fr 1fr',gap:8}}>{p.map(r=><RouteCard key={r.id} r={r} own={own}/>)}</div>
    </section>)}
-  </>}
+  </fieldset>}
  </div>;
  return createPortal(shell,document.body);
 }

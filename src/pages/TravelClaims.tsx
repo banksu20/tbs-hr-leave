@@ -1,13 +1,14 @@
-import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
+import {Suspense,lazy,useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {useNavigate,useSearchParams} from 'react-router-dom';
 import {createPortal} from 'react-dom';
-import {AlertTriangle,ArrowLeft,Bike,BookOpen,Briefcase,Building2,Camera,Car,CarTaxiFront,Check,CheckCircle2,ChevronRight,Clock,ExternalLink,Flag,Home,ImagePlus,Link2,Loader2,MapPin,Navigation,Paperclip,Plus,Receipt,Search,ShieldCheck,Smartphone,Trash2,X,Landmark} from 'lucide-react';
+import {AlertTriangle,ArrowLeft,Bike,BookOpen,Briefcase,Building2,Camera,Car,CarTaxiFront,Check,CheckCircle2,ChevronRight,Clock,ExternalLink,FileText,Flag,Home,ImagePlus,Link2,Loader2,MapPin,Navigation,Paperclip,Plus,Receipt,Search,ShieldCheck,Smartphone,Trash2,X,Landmark} from 'lucide-react';
 import {useLanguage} from '@/hooks/useLanguage';
 import {currentPosition,findPlaces,loadTravel,money,prepareFile,readReceipt,receiptUrl,travelAction,TravelError,type Fix,type Place,type ReceiptKind,type ReceiptRead,type TravelState,type TripDetail,type TripReceipt,type TripStatus,type TripSummary,type TravelMode,flagLabel,tripDate,modeName,monthSummary,perKm,statusLabel} from '@/lib/travel';
 
 import type {T} from '@/lib/travel';
 import {KBANK,accountText,bankEn} from '@/lib/banks';
 type Run=(fn:()=>Promise<TravelState>)=>Promise<void>;
+const ReimbursementForm=lazy(()=>import('@/components/ceo/ReimbursementForm'));
 const card='rounded-3xl border border-slate-100 bg-white p-5 shadow-md shadow-slate-200/60';
 const input='w-full rounded-2xl border border-slate-200 bg-slate-50/70 px-4 py-3 text-[15px] text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-sky-500';
 const primary='flex w-full items-center justify-center gap-2 rounded-2xl bg-sky-600 py-4 text-[15px] font-bold text-white shadow-lg shadow-sky-600/25 transition active:scale-[.99] disabled:bg-slate-300 disabled:shadow-none';
@@ -190,7 +191,7 @@ function ReceiptSheet({trip,receipt,text,run,onClose}:{trip:TripDetail;receipt:T
 
 type Node={key:string;title:string;sub?:string;icon:React.ReactNode;state:'done'|'next'|'todo';at?:string;leg?:{km:number;amount:number;capped:boolean};stopId?:number;manual?:boolean};
 
-function OpenTrip({trip,text,run}:{trip:TripDetail;text:T;run:Run}){
+function OpenTrip({trip,text,run,onForm}:{trip:TripDetail;text:T;run:Run;onForm:()=>void}){
  const [adding,setAdding]=useState(false),[client,setClient]=useState(''),[place,setPlace]=useState<Place|null>(null),[confirmCancel,setConfirmCancel]=useState(false);
  const [noGps,setNoGps]=useState<{action:'arrive'|'return';stopId?:number;forgot?:boolean}|null>(null),[reason,setReason]=useState('');
  const last=trip.points[trip.points.length-1];
@@ -277,6 +278,7 @@ function OpenTrip({trip,text,run}:{trip:TripDetail;text:T;run:Run}){
   </section>
 
   <section className="space-y-3 pt-1">
+   {arrived&&<button type="button" onClick={onForm} className={secondary}><FileText className="h-4 w-4"/>{text('See the form','ดูใบขอเบิก')}</button>}
    <button type="button" disabled={!arrived} onClick={()=>void run(()=>travelAction('submit',{tripId:trip.id}))} className="flex w-full items-center justify-between rounded-2xl bg-slate-900 px-5 py-4 text-white shadow-lg shadow-slate-900/20 transition active:scale-[.99] disabled:bg-slate-200 disabled:text-slate-500 disabled:shadow-none">
     <span className="text-left"><span className="block text-[15px] font-bold">{text('Finish and claim','จบทริปและเบิก')}</span><span className="block text-xs opacity-75">{!arrived?text('Check in at a client first','เช็กอินที่ลูกค้าก่อน'):back?text('Sends your claim now','ส่งรายการเบิกทันที'):text('Going home after this? Finish here.','ไม่กลับออฟฟิศ? จบทริปได้เลย')}</span></span>
     <span className="text-xl font-extrabold">฿{money(trip.total)}</span></button>
@@ -337,6 +339,8 @@ export default function TravelClaims(){
  const [params,setParams]=useSearchParams();
  const fixId=Number(params.get('fix'))||0;
  const setFix=(tripId:number)=>setParams(tripId?{fix:String(tripId)}:{},{replace:true});
+ const formId=Number(params.get('form'))||0;
+ const setForm=(tripId:number)=>setParams(tripId?{form:String(tripId)}:{},{replace:true});
  const fixing=fixId?state?.recent.find(t=>t.id===fixId):undefined;
  const closeGuide=()=>{setGuide(false);try{localStorage.setItem('tbs_travel_guide_seen','1');}catch{setGuide(false);}};
  useEffect(()=>{if(!state?.eligible||state.trip||state.recent.length)return;let seen=false;try{seen=localStorage.getItem('tbs_travel_guide_seen')==='1';}catch{seen=true;}if(!seen)setGuide(true);},[state]);
@@ -361,6 +365,7 @@ export default function TravelClaims(){
     </div>
    </div>
   </header>
+  {formId>0&&state&&<Suspense fallback={null}><ReimbursementForm key={formId} month="" userId="" ownTrip={formId} onClose={()=>setForm(0)} action={!state.trip&&state.recent.find(t=>t.id===formId)?.canFix?<button type="button" onClick={()=>setFix(formId)} className="w-full rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm font-semibold text-amber-900">{text('Something is wrong','มีข้อผิดพลาด')}</button>:undefined}/></Suspense>}
   {guide&&createPortal(<Guide state={state} text={text} onClose={closeGuide}/>,document.body)}
   <div className="relative -mt-12 space-y-4 px-4 md:mx-auto md:max-w-2xl">
    {state===null&&!error&&<div className={card+' flex items-center gap-3 text-slate-500'}><Loader2 className="h-5 w-5 animate-spin text-sky-600"/>{text('Loading…','กำลังโหลด…')}</div>}
@@ -378,10 +383,11 @@ export default function TravelClaims(){
     {state.trip?<p className="text-sm text-slate-600">{text('Finish your open trip first, then fix this one.','จบทริปที่เปิดอยู่ก่อน แล้วค่อยแก้รายการนี้')}</p>
      :!fixing?.canFix?<p className="text-sm text-slate-600">{text('This claim can no longer be changed here. Please tell accounting what is wrong.','รายการนี้แก้ไขในแอปไม่ได้แล้ว กรุณาแจ้งฝ่ายบัญชี')}</p>
      :<p className="text-sm text-slate-600">{text('We send the trip back to you so you can add a missed check-in or change the receipts. It is not paid until you send it again.','ระบบจะส่งทริปกลับให้คุณเพิ่มการเช็กอินที่ลืมหรือแก้ใบเสร็จ และจะยังไม่จ่ายจนกว่าคุณจะส่งอีกครั้ง')}</p>}
+    {fixing&&<button type="button" className={secondary} onClick={()=>setForm(fixId)}><FileText className="h-4 w-4"/>{text('See the form','ดูใบขอเบิก')}</button>}
     {!state.trip&&fixing?.canFix&&<button type="button" className={primary} onClick={()=>void run(async()=>{const s=await travelAction('reopen',{tripId:fixId});setDone(null);setFix(0);return s;})}>{text('Fix this claim','แก้ไขรายการนี้')}</button>}
     <button type="button" className={secondary} onClick={()=>setFix(0)}>{!state.trip&&fixing?.canFix?text('It is correct','ถูกต้องแล้ว'):text('Close','ปิด')}</button>
    </section>}
-   {state?.eligible&&state.configured&&(state.trip?<OpenTrip key={state.trip.id} trip={state.trip} text={text} run={run}/>:!state.payee||editPayee?<PayeeForm state={state} text={text} run={run} onDone={state.payee?()=>setEditPayee(false):undefined}/>:<StartForm state={state} text={text} run={run}/>)}
+   {state?.eligible&&state.configured&&(state.trip?<OpenTrip key={state.trip.id} trip={state.trip} text={text} run={run} onForm={()=>setForm(state.trip!.id)}/>:!state.payee||editPayee?<PayeeForm state={state} text={text} run={run} onDone={state.payee?()=>setEditPayee(false):undefined}/>:<StartForm state={state} text={text} run={run}/>)}
    {state?.payee&&!editPayee&&!state.trip&&<button type="button" onClick={()=>setEditPayee(true)} className="flex w-full items-center gap-3 rounded-2xl bg-white px-4 py-3 text-left text-sm shadow-sm"><Landmark className="h-4 w-4 text-slate-400"/><span className="min-w-0 flex-1 truncate text-slate-600">{text('Paid to','รับเงินเข้า')} {text(bankEn(state.payee.bank),state.payee.bank)} ••••{state.payee.account.slice(-4)}</span><span className="font-semibold text-sky-700">{text('Edit','แก้ไข')}</span></button>}
    {!!state?.recent.length&&<section className={card}>
     <h2 className="mb-3 font-bold text-slate-900">{text('Recent claims','รายการเบิกล่าสุด')}</h2>
@@ -390,7 +396,7 @@ export default function TravelClaims(){
      <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-slate-900">{t.clients.join(', ')}</span>
       <span className="mt-1 flex flex-wrap items-center gap-1.5"><span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${statusTone[t.status]}`}>{statusLabel(t.status,text)}</span><span className="text-[11px] text-slate-500">{money(t.km)} {text('km','กม.')}</span>{t.originalsWaiting>0&&<span className="text-[11px] font-medium text-amber-700">· {text('paper due','ค้างใบเสร็จ')}</span>}</span>
       {t.status==='flagged'&&t.flags.length>0&&<span className="mt-1 flex items-center gap-1 text-[11px] text-amber-700"><Flag className="h-3 w-3"/>{t.flags.map(f=>flagLabel(f,text)).join(', ')}</span>}
-      {t.canFix&&!state.trip&&t.id!==fixId&&<button type="button" onClick={()=>{setFix(t.id);window.scrollTo({top:0,behavior:'smooth'});}} className="mt-1 block py-1 text-xs font-semibold text-sky-700">{text('Something is wrong','มีข้อผิดพลาด')}</button>}</span>
+      <span className="mt-1 flex flex-wrap gap-x-4"><button type="button" onClick={()=>setForm(t.id)} className="py-1 text-xs font-semibold text-sky-700">{text('See the form','ดูใบขอเบิก')}</button>{t.canFix&&!state.trip&&t.id!==fixId&&<button type="button" onClick={()=>{setFix(t.id);window.scrollTo({top:0,behavior:'smooth'});}} className="py-1 text-xs font-semibold text-sky-700">{text('Something is wrong','มีข้อผิดพลาด')}</button>}</span></span>
      <span className="text-base font-extrabold text-slate-900">฿{money(t.total)}</span></li>)}</ul>
    </section>}
    {state&&<p className="flex items-center justify-center gap-1.5 pt-2 text-xs text-slate-400"><ImagePlus className="h-3.5 w-3.5"/>{text(`Car ฿${money(state.settings.rate)}/km by road · tolls, parking, Grab and taxi by receipt`,`รถส่วนตัว ฿${money(state.settings.rate)}/กม. ตามถนน · ทางด่วน จอดรถ Grab แท็กซี่ ตามใบเสร็จ`)}</p>}

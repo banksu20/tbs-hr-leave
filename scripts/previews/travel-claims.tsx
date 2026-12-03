@@ -76,6 +76,12 @@ window.fetch=async(input,init)=>{
    case 'receipt-proof-add':{const r=t!.receipts.find(x=>x.id===b.receiptId) as unknown as {proofs?:{id:string;mime:string;createdAt:string;img:string}[]};r.proofs=[...(r.proofs??[]),{id:crypto.randomUUID(),mime:b.mime,createdAt:now(),img:`data:${b.mime};base64,${b.content}`}];return json(state());}
    case 'receipt-remove':t!.receipts=t!.receipts.filter(r=>r.id!==b.receiptId);return json(state());
    case 'submit':t!.flags=t!.points.some(p=>p.manualReason)?['gps_manual']:[];t!.status=t!.points.some(p=>(p.accuracy??0)>100||p.manualReason)?'flagged':'submitted';t!.submittedAt=now();return json(state({submitted:sum(t!)}));
+   case 'form-own':{const s=sum(t!);return json({ok:true,month:t!.date.slice(0,7),userId:'',code:'',saved:null,payeeMissing:!payee,
+    evidence:t!.receipts.map((r,i)=>({n:i+1,id:r.id,mime:r.mime,kind:r.kind,date:t!.date,amount:r.amount,merchant:r.readMerchant??null,tripId:t!.id,needsOriginal:r.needsOriginal,originalReceivedAt:null})),
+    routes:[{id:t!.id,date:t!.date,mode:t!.mode,startFrom:t!.startFrom,km:s.km,amount:s.kmAmount,stops:t!.stops,points:t!.points}],
+    form:{formDate:today,nameTh:payee?.nameTh??'',nameEn:payee?.nameEn??'',idNo:payee?.idNo??'',position:payee?.position??'',department:'Sale',bank:payee?.bank??'',account:payee?.account??'',approver:'',from:t!.date,to:t!.date,
+     rows:[...(s.kmAmount>0?[{date:t!.date,detail:`ค่าเดินทาง รถยนต์ ${s.km.toFixed(1)} กม. · ${s.clients.join(', ')}`,amount:s.kmAmount,remark:''}]:[]),...t!.receipts.map((r,i)=>({date:t!.date,detail:(({toll:'ค่าทางด่วน / Toll',parking:'ค่าจอดรถ / Parking'} as Record<string,string>)[r.kind]??r.kind)+(r.readMerchant?' · '+r.readMerchant:''),amount:r.amount,remark:'หลักฐาน #'+(i+1)}))]}});}
+   case 'route-map':return json({ok:false,error:'no map in the demo'},503);
    case 'reopen':t!.status='open';t!.flags=[];t!.submittedAt=null;Object.assign(t!,{reopened:true});return json(state());
    case 'cancel':t!.status='cancelled';fix={...office,accuracy:12};return json(state());
   }
@@ -117,6 +123,6 @@ export function Preview(){
  const {toggleLanguage,language}=useLanguage();
  const [tab,setTab]=useState(new URLSearchParams(location.search).get('tab')||'employee');
  return <><div className="flex flex-wrap items-center justify-between gap-2 bg-amber-100 p-3 text-sm"><span>Local demo · no live changes</span><span className="flex gap-3">{['employee','accounting','dashboard','accounting login'].map(t=><button key={t} onClick={()=>setTab(t)} className={tab===t?'font-bold underline':''}>{t}</button>)}<button onClick={toggleLanguage} className="underline">{language==='en'?'ภาษาไทย':'English'}</button></span></div>
-  {tab==='form'?<ReimbursementForm month={today.slice(0,7)} userId="me" onClose={()=>setTab('dashboard')}/>:tab==='employee'?<div className="mx-auto max-w-md"><MemoryRouter initialEntries={['/travel'+(new URLSearchParams(location.search).has('fix')?'?fix='+new URLSearchParams(location.search).get('fix'):'')]}><TravelClaims/></MemoryRouter></div>:tab==='accounting'?<TravelReview/>:<div className="min-h-screen bg-slate-100"><div className="mx-auto max-w-4xl p-6"><TravelAdmin key={tab} accounting={tab==='accounting login'}/></div></div>}</>;
+  {tab==='form'?<ReimbursementForm month={today.slice(0,7)} userId="me" onClose={()=>setTab('dashboard')}/>:tab==='employee'?<div className="mx-auto max-w-md"><MemoryRouter initialEntries={['/travel'+(['fix','form'].map(k=>[k,new URLSearchParams(location.search).get(k)]).filter(x=>x[1]).map(x=>'?'+x.join('=')).join(''))]}><TravelClaims/></MemoryRouter></div>:tab==='accounting'?<TravelReview/>:<div className="min-h-screen bg-slate-100"><div className="mx-auto max-w-4xl p-6"><TravelAdmin key={tab} accounting={tab==='accounting login'}/></div></div>}</>;
 }
 createRoot(document.getElementById('root')!).render(<LanguageProvider><Preview/></LanguageProvider>);

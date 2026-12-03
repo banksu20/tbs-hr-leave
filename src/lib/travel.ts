@@ -24,6 +24,8 @@ async function call<T>(body?:Record<string,unknown>):Promise<T>{
 }
 export const loadTravel=()=>call<TravelState>();
 export const travelAction=(action:string,body:Record<string,unknown>={})=>call<TravelState>({action,...body});
+export const loadOwnForm=(tripId:number)=>call<import('./hrAdmin').TravelFormData>({action:'form-own',tripId});
+export const ownRouteImage=(points:{lat:number;lng:number;label:string}[])=>call<{image:string}>({action:'route-map',points}).then(b=>b.image);
 export const findPlaces=async(query:string)=>(await call<{places:Place[]}>({action:'place',query})).places;
 export const readReceipt=async(mime:string,content:string)=>{const r=await call<{read:ReceiptRead;readSig:string}>({action:'receipt-read',mime,content});return {read:r.read,sig:r.readSig};};
 export async function receiptUrl(id:string){

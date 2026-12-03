@@ -235,3 +235,33 @@ test('staff can send a claim back to themselves to fix until accounting has hand
  await q("UPDATE tbs_trips SET status='paid' WHERE id=$1",[id]);
  assert.equal((await emp('travel-reopen',{accountId:S,tripId:id})).statusCode,409);
 });
+
+test('staff see the reimbursement form for their own trip only, and accounting forms stay the same',async()=>{
+ const month='2026-09',other='U'+'8'.repeat(32);
+ const a=await trip('2026-09-04','flagged',12,84,[['toll',50,'EXAT']]);
+ const b=await trip('2026-09-05','submitted',5,35,[['parking',20,'Mall']]);
+ const admin=async()=>{const r=await dash('travel-form',{month,userId:S});return JSON.stringify([r.form,r.evidence,r.routes]);};
+ const before=await admin();
+ for(let i=0;i<2;i++)await db.exec(readFileSync('n8n/sql/111_staff_form_preview.sql','utf8'));
+ assert.equal(await admin(),before);
+ const r=await emp('travel-form-own',{accountId:S,tripId:a});
+ assert.equal(r.ok,true);assert.equal(r.month,month);
+ assert.deepEqual(r.form.rows.map(x=>Number(x.amount)),[84,50]);
+ assert.equal(r.form.from,'2026-09-04');assert.equal(r.form.to,'2026-09-04');
+ assert.equal(r.form.idNo,'1102002406941');
+ assert.deepEqual(r.evidence.map(x=>[x.n,x.tripId]),[[1,a]]);
+ assert.deepEqual(r.routes.map(x=>x.id),[a]);
+ assert.deepEqual((await emp('travel-form-own',{accountId:S,tripId:b})).form.rows.map(x=>Number(x.amount)),[35,20]);
+ assert.equal(await admin(),before);
+ assert.equal((await emp('travel-form-own',{accountId:other,tripId:a})).statusCode,404);
+ assert.equal((await emp('travel-form-own',{accountId:'U'+'0'.repeat(32),tripId:a})).statusCode,403);
+ await q("UPDATE tbs_trips SET status='cancelled' WHERE id=$1",[a]);
+ assert.equal((await emp('travel-form-own',{accountId:S,tripId:a})).statusCode,404);
+ const c=await trip('2026-09-06','open',5,35);
+ assert.equal((await emp('travel-form-own',{accountId:S,tripId:c})).form.rows.length,1);
+ await emp('travel-submit',{accountId:S,tripId:c});
+ const m=(await q("SELECT payload FROM tbs_sync_jobs WHERE kind='line' AND user_id=$1 ORDER BY delivery_order DESC LIMIT 1",[S]))[0].payload.messages[0];
+ const buttons=m.contents.footer.contents.map(x=>x.action);
+ assert.deepEqual(buttons.map(x=>x.uri.split('/travel')[1]),[`?form=${c}`,`?fix=${c}`]);
+ assert.ok(buttons.every(x=>x.label.length<=40));
+});

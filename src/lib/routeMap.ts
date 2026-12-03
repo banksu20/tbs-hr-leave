@@ -10,10 +10,10 @@ export function routeStops(r:FormRoute){
 }
 
 const cache=new Map<string,Promise<string>>();
-export function routeMap(r:FormRoute){
+export function routeMap(r:FormRoute,load=routeMapImage){
  const pts=routeStops(r);
  const key=pts.map(p=>`${p.label}:${p.lat},${p.lng}`).join('|');
- if(!cache.has(key))cache.set(key,(pts.length>1?routeMapImage(pts.map(p=>({lat:p.lat,lng:p.lng,label:p.label}))):Promise.reject(new Error('none'))).catch(()=>{cache.delete(key);return osmMap(r);}));
+ if(!cache.has(key))cache.set(key,(pts.length>1?load(pts.map(p=>({lat:p.lat,lng:p.lng,label:p.label}))):Promise.reject(new Error('none'))).catch(()=>{cache.delete(key);return osmMap(r);}));
  return cache.get(key)!;
 }
 

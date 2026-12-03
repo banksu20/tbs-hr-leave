@@ -1,7 +1,7 @@
 import type {VercelRequest,VercelResponse} from '../_lib/platform.js';import {z} from 'zod';
 import {headerValue,json} from '../_lib/http.js';import {verifyLineIdentity} from '../_lib/lineIdentity.js';import {n8nPost} from '../_lib/n8nClient.js';
 import {createHash,createHmac,timingSafeEqual} from 'node:crypto';
-import {findPlaces,MapsError,routeKm} from '../_lib/maps.js';import {readReceipt,type ReceiptRead} from '../_lib/readReceipt.js';import {webhookSecret} from '../_lib/webhookSecret.js';
+import {findPlaces,MapsError,routeImage,routeKm} from '../_lib/maps.js';import {readReceipt,type ReceiptRead} from '../_lib/readReceipt.js';import {webhookSecret} from '../_lib/webhookSecret.js';
 const lat=z.number().min(-90).max(90),lng=z.number().min(-180).max(180),acc=z.number().min(0).max(100000).optional();
 const time=z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 const id=z.number().int().positive();
@@ -21,6 +21,8 @@ const schema=z.discriminatedUnion('action',[
  z.object({action:z.literal('submit'),tripId:id}),
  z.object({action:z.literal('cancel'),tripId:id}),
  z.object({action:z.literal('reopen'),tripId:id}),
+ z.object({action:z.literal('form-own'),tripId:id}),
+ z.object({action:z.literal('route-map'),points:z.array(z.object({lat,lng,label:z.string().max(4)})).min(2).max(25)}),
  z.object({action:z.literal('payee-save'),nameTh:z.string().trim().min(2).max(120),nameEn:z.string().trim().min(2).max(120),position:z.string().trim().min(2).max(120),idNo:z.string().trim().max(20),bank:z.string().trim().min(2).max(80),account:z.string().trim().max(30)}),
 ]);
 type Point={id:number;kind:string;lat:number;lng:number};
@@ -60,6 +62,7 @@ export default async function handler(req:VercelRequest,res:VercelResponse){
   const p=schema.safeParse(req.body);if(!p.success)return json(res,422,{error:'Check the details and try again.'});
   const b=p.data;
   if(b.action==='place')return json(res,200,{ok:true,places:await findPlaces(b.query)});
+  if(b.action==='route-map')return json(res,200,{ok:true,image:await routeImage(b.points)});
   if(b.action==='receipt-read'){
    const content=fileOk(b.mime,b.content);if(!content)return json(res,422,{error:'Use a photo or PDF up to 3 MB.'});
    const read=tidy(await readReceipt(b.mime,content));
