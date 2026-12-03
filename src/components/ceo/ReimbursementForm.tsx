@@ -12,7 +12,8 @@ import {loadOwnForm,ownRouteImage,receiptUrl} from '@/lib/travel';
 
 const css=`
 .rf-overlay{position:fixed;inset:0;height:100dvh;max-height:none!important;z-index:60;overflow:auto;background:#e2e8f0}
-.rf-sheet{width:210mm;height:297mm;margin:0 auto 24px;padding:12mm 14mm;box-sizing:border-box;background:#fff;color:#000;box-shadow:0 4px 24px rgba(15,23,42,.15);overflow:hidden;font-size:12.5px;line-height:1.55;font-family:'Sarabun','TH Sarabun New',Tahoma,sans-serif}
+.rf-wrap{margin:0 auto 24px}
+.rf-sheet{width:210mm;height:297mm;margin:0;transform-origin:0 0;padding:12mm 14mm;box-sizing:border-box;background:#fff;color:#000;box-shadow:0 4px 24px rgba(15,23,42,.15);overflow:hidden;font-size:12.5px;line-height:1.55;font-family:'Sarabun','TH Sarabun New',Tahoma,sans-serif}
 .rf-in{border:0;border-bottom:1px dotted #94a3b8;background:#f8fafc;padding:0 3px;font:inherit;color:inherit;min-width:0}
 .rf-in:focus{outline:2px solid #0ea5e9;background:#fff}
 .rf-print{display:none}
@@ -32,12 +33,17 @@ const css=`
  .rf-overlay{position:static;height:auto;overflow:visible;background:#fff}
  .rf-toolbar,.rf-screen{display:none!important}
  .rf-print{display:inline!important}
- .rf-sheet{margin:0;box-shadow:none;break-after:page;zoom:1!important}
- .rf-sheet:last-child{break-after:auto}
+ .rf-wrap{width:auto!important;height:auto!important;margin:0;break-after:page}
+ .rf-wrap:last-child{break-after:auto}
+ .rf-sheet{box-shadow:none;transform:none!important}
  .rf-in{border:0!important;background:transparent!important;padding:0!important;appearance:none}
  select.rf-in{display:none!important}
 }`;
 const chunk=<X,>(l:X[],n:number)=>Array.from({length:Math.ceil(l.length/n)},(_,i)=>l.slice(i*n,i*n+n));
+
+function Sheet({fit,column,children}:{fit:number;column?:boolean;children:ReactNode}){
+ return <div className="rf-wrap" style={{width:`calc(210mm * ${fit})`,height:`calc(297mm * ${fit})`}}><section className="rf-sheet" style={{...(column?{display:'flex',flexDirection:'column'}:{}),transform:fit===1?undefined:`scale(${fit})`}}>{children}</section></div>;
+}
 
 function DateField({value,onChange,show}:{value:string|null;onChange:(v:string|null)=>void;show:(v:string|null)=>string}){
  return <><input type="date" className="rf-in rf-screen" value={value??''} onChange={e=>onChange(e.target.value||null)}/><span className="rf-print">{show(value)}</span></>;
@@ -137,7 +143,7 @@ export default function ReimbursementForm({month,userId,ownTrip,action,onClose}:
    </div>
   </div>
   {!form?<p className="flex items-center justify-center gap-2 p-10 text-sm text-slate-600">{error?'':<><Loader2 className="h-4 w-4 animate-spin"/>{dt('Loading…')}</>}</p>:<fieldset disabled={own} style={{display:'contents'}}>
-   <section className="rf-sheet" style={{zoom:fit}}>
+   <Sheet fit={fit}>
     <div style={{display:'flex',alignItems:'flex-start',gap:12}}>
      <img src="/tbs-icon.png" alt="TBS" style={{height:56}}/>
      <p style={{flex:1,textAlign:'right',fontSize:11,lineHeight:1.4}}>{F.company}<br/>{F.address}</p>
@@ -178,15 +184,15 @@ export default function ReimbursementForm({month,userId,ownTrip,action,onClose}:
      <div>{F.signTh} ............................................<br/>{F.signEn} ( {form.nameTh} )</div>
      <div>{F.approveTh} ............................................<br/>{F.approveEn} ( {inp('approver','55%')} )</div>
     </div>
-   </section>
-   {pages.map((p,i)=><section key={i} className="rf-sheet" style={{display:'flex',flexDirection:'column',zoom:fit}}>
+   </Sheet>
+   {pages.map((p,i)=><Sheet key={i} fit={fit} column>
     <div style={{display:'flex',justifyContent:'space-between',fontWeight:700,borderBottom:'2px solid #000',paddingBottom:4,marginBottom:8}}><span>{F.evidence}</span><span>{form.nameTh} · {shownMonth} · {i+1}/{pages.length}</span></div>
     <div style={{flex:1,minHeight:0,display:'grid',gridTemplateColumns:'1fr 1fr',gridTemplateRows:'1fr 1fr',gap:8}}>{p.map(e=><EvidenceCard key={e.id} e={e} own={own}/>)}</div>
-   </section>)}
-   {mapPages.map((p,i)=><section key={'map'+i} className="rf-sheet" style={{display:'flex',flexDirection:'column',zoom:fit}}>
+   </Sheet>)}
+   {mapPages.map((p,i)=><Sheet key={'map'+i} fit={fit} column>
     <div style={{display:'flex',justifyContent:'space-between',fontWeight:700,borderBottom:'2px solid #000',paddingBottom:4,marginBottom:8}}><span>{F.map}</span><span>{form.nameTh} · {shownMonth} · {i+1}/{mapPages.length}</span></div>
     <div style={{flex:1,minHeight:0,display:'grid',gridTemplateRows:'1fr 1fr',gap:8}}>{p.map(r=><RouteCard key={r.id} r={r} own={own}/>)}</div>
-   </section>)}
+   </Sheet>)}
   </fieldset>}
  </div>;
  return createPortal(shell,document.body);
