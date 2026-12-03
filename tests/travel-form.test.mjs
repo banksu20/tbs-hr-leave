@@ -159,3 +159,27 @@ test('a payment proof is kept with its receipt, counted once, and same-type same
  assert.equal((await q('SELECT count(*)::int n FROM tbs_trip_receipts_removed WHERE id=$1',[grab.id]))[0].n,1);
  await q("DELETE FROM tbs_trips WHERE id=$1",[id]);
 });
+
+test('the person claiming gets one card listing every amount so they can check it',async()=>{
+ await db.exec(readFileSync('n8n/sql/107_accounting_reviews_trips.sql','utf8'));
+ for(let i=0;i<2;i++)await db.exec(readFileSync('n8n/sql/109_requester_check_card.sql','utf8'));
+ await q("UPDATE tbs_trips SET status='cancelled' WHERE user_id=$1 AND status='open'",[S]);
+ const cards=async()=>(await q("SELECT payload,tbs_line_job_wanted(payload) ok FROM tbs_sync_jobs WHERE kind='line' AND user_id=$1 ORDER BY delivery_order",[S]));
+ const before=(await cards()).length;
+ const id=await trip('2026-12-03','open',12,84,[['toll',50,'EXAT'],['parking',40,'Mall']]);
+ const rc=(await q("SELECT id FROM tbs_trip_receipts WHERE trip_id=$1 AND kind='toll'",[id]))[0].id;
+ await q("INSERT INTO tbs_trip_receipt_proofs(receipt_id,trip_id,mime,content) VALUES($1,$2,'image/png',$3)",[rc,id,Buffer.from('slip')]);
+ await emp('travel-submit',{accountId:S,tripId:id});
+ const sent=(await cards()).slice(before);
+ assert.equal(sent.length,1);assert.equal(sent[0].ok,true);assert.equal(sent[0].payload.to,S);
+ const m=sent[0].payload.messages[0],s=JSON.stringify(m);
+ assert.match(m.altText,/^Travel claim \/ เบิกค่าเดินทาง: .*Check your claim · 174(\.00)? THB$/);
+ for(const x of [/Client A/,/12(\.0+)? km · 84(\.00)? บาท/,/Toll/,/50(\.00)? บาท · มีสลิป/,/Parking/,/40(\.00)? บาท"/,/174(\.00)? บาท/,/tell accounting before it is paid/,/liff\.line\.me\/[^"]+\/travel"/])assert.match(s,x);
+ const none=await trip('2026-12-03','open',5,35);
+ await q("UPDATE tbs_trips SET mode='motorcycle' WHERE id=$1",[none]);
+ await emp('travel-submit',{accountId:S,tripId:none});
+ assert.match(JSON.stringify((await cards()).at(-1).payload),/Motorcycle.*ไม่มี \/ None/);
+ const many=await trip('2026-12-03','open',5,35,Array.from({length:12},(_,i)=>['toll',10+i,'x']));
+ await emp('travel-submit',{accountId:S,tripId:many});
+ assert.match(JSON.stringify((await cards()).at(-1).payload),/2 more receipts/);
+});
