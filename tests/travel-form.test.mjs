@@ -291,3 +291,27 @@ test('each client keeps its own quotation number in the CRM format',async()=>{
  assert.equal(st.trip.dealRef,null);assert.deepEqual(await stops(st.trip.id),[['Delta',null]]);
  await emp('travel-cancel',{accountId:S,tripId:st.trip.id});
 });
+
+test('the claim card adds up, says how to edit, and every part is valid for LINE',async()=>{
+ for(let i=0;i<2;i++)await db.exec(readFileSync('n8n/sql/114_claim_card_design.sql','utf8'));
+ await q('DELETE FROM tbs_travel_forms WHERE user_id=$1',[S]);
+ const today=(await q('SELECT tbs_bkk_today()::text d'))[0].d;
+ const last=async()=>(await q("SELECT payload,tbs_line_job_wanted(payload) ok FROM tbs_sync_jobs WHERE kind='line' AND user_id=$1 ORDER BY delivery_order DESC LIMIT 1",[S]))[0];
+ const walk=n=>{
+  if(n.type==='text'){assert.ok(typeof n.text==='string'&&n.text.trim(),'no empty text');if(n.color)assert.match(n.color,/^#[0-9A-F]{6}$/);}
+  if(n.type==='box'){assert.ok(n.contents.length>0,'no empty box');}
+  if(n.action){assert.ok(n.action.label.length<=40);assert.match(n.action.uri,/^https:\/\/liff\.line\.me\//);}
+  (n.contents??[]).forEach(walk);
+ };
+ const send=async(receipts,change)=>{const id=await trip(today,'open',12,84,receipts);if(change)await q(change,[id]);await emp('travel-submit',{accountId:S,tripId:id});const job=await last(),b=job.payload.messages[0].contents;
+  assert.equal(job.ok,true);assert.equal(job.payload.to,S);[b.header,b.body,b.footer].forEach(walk);return {id,b,s:JSON.stringify(b)};};
+ const baht=b=>b.body.contents.filter(x=>x.type==='box').flatMap(x=>x.contents).filter(x=>x.layout==='horizontal').reduce((a,x)=>a+Number(x.contents[1].text.replace(/[฿,]/g,'')),0);
+ const many=await send(Array.from({length:12},(_,i)=>['toll',1000+i,'x']));
+ assert.equal(many.b.header.contents[1].text,'฿12,150.00');assert.equal(baht(many.b),12150);assert.match(many.s,/2 more receipts/);
+ assert.deepEqual(many.b.footer.contents.map(x=>[x.action.label,x.action.uri.split('/travel')[1]]),[['See the form',`?form=${many.id}`],['Edit or add evidence',`?fix=${many.id}`]]);
+ assert.doesNotMatch(many.s,/Something is wrong/);
+ const none=await send([],"UPDATE tbs_trips SET reopen_count=3 WHERE id=$1");
+ assert.match(none.s,/No receipts/);assert.match(none.s,/tell accounting before it is paid/);assert.equal(none.b.footer.contents.length,1);
+ const grab=await send([['grab',210,'Grab']],"UPDATE tbs_trips SET mode='grab',reopened_at=now() WHERE id=$1");
+ assert.match(grab.s,/Waiting for accounting/);assert.match(grab.s,/Corrected after sending/);assert.doesNotMatch(grab.s,/Distance/);
+});
