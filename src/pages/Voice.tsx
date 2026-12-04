@@ -56,7 +56,7 @@ export default function Voice(){
    {state?.access&&<div className={card}>
     <h2 className="font-bold text-slate-900">{text('Send feedback','ส่งความเห็น')}</h2>
     <textarea rows={4} maxLength={2000} value={draft} onChange={e=>setDraft(e.target.value)} placeholder={text('An idea, a problem, or how you feel…','ไอเดีย ปัญหา หรือความรู้สึก…')} className="mt-3 w-full rounded-2xl border border-slate-200 bg-slate-50 p-3 text-base focus:border-indigo-400 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-indigo-200"/>
-    <p className="mt-1.5 flex items-center gap-1.5 text-[11px] text-slate-500"><ShieldCheck className="h-3.5 w-3.5 shrink-0 text-indigo-600"/>{text('Sent with your name. Only HR sees it.','ส่งพร้อมชื่อของคุณ เห็นเฉพาะ HR')}</p>
+    <p className="mt-1.5 flex items-center gap-1.5 text-[11px] text-slate-500"><ShieldCheck className="h-3.5 w-3.5 shrink-0 text-indigo-600"/>{text('Sent with your name. Only HR, admin and the CEO can see it.','ส่งพร้อมชื่อของคุณ เฉพาะ HR แอดมิน และ CEO เท่านั้นที่เห็น')}</p>
     <button type="button" disabled={!!busy||draft.trim().length<3} onClick={()=>void send()} className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl bg-linear-to-r/srgb from-violet-500 to-indigo-600 py-3.5 font-extrabold text-white shadow-lg shadow-indigo-200 transition active:scale-[0.98] disabled:opacity-50">{busy==='send'?<Loader2 className="h-5 w-5 animate-spin"/>:<Send className="h-5 w-5"/>}{text('Send to HR','ส่งให้ HR')}</button>
     {sent&&<p role="status" className="mt-3 flex items-center gap-2 rounded-2xl bg-emerald-50 p-3 text-sm font-semibold text-emerald-800"><CheckCircle2 className="h-4 w-4"/>{text('Sent. Thank you!','ส่งแล้ว ขอบคุณ!')}</p>}
    </div>}

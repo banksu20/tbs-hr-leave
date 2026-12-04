@@ -37,7 +37,7 @@ export default function SurveyForm({survey,th,answers,onAnswer,onSubmit,onClose,
   </div>
   <p className="mx-4 -mt-3 flex items-center gap-2 rounded-2xl bg-white px-3.5 py-2.5 text-[12px] font-medium text-slate-600 shadow-sm ring-1 ring-slate-100 relative">
    <ShieldCheck className="h-4 w-4 shrink-0 text-indigo-600"/>
-   {survey.about==='lead'?t('Your lead only sees the team average, never your name.','หัวหน้าเห็นเฉพาะค่าเฉลี่ยของทีม ไม่เห็นชื่อคุณ'):t('Only HR sees your answers. This is not a grade.','เห็นเฉพาะ HR และไม่ใช่การให้คะแนน')}
+   {survey.about==='lead'?t('HR and the CEO see your answers. Your lead only sees the team average, never your name.','HR และ CEO เห็นคำตอบของคุณ หัวหน้าเห็นเฉพาะค่าเฉลี่ยของทีม ไม่เห็นชื่อคุณ'):t('Only HR and the CEO see your answers. This is not a grade.','เฉพาะ HR และ CEO เท่านั้นที่เห็นคำตอบ และไม่ใช่การให้คะแนน')}
   </p>
   <ol className="flex-1 space-y-3 px-4 pt-4 pb-4">{qs.map((q,i)=>{const k=`${q.axis}${q.n}`,v=answers[k];return <li key={k} ref={el=>{refs.current[k]=el;}} className={`rounded-2xl bg-white p-4 shadow-sm ring-1 transition ${v?'ring-indigo-200':'ring-slate-100'}`}>
    <div className="flex items-start gap-3">
