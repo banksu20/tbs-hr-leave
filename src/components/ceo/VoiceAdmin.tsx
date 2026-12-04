@@ -136,7 +136,7 @@ function Results({survey,scores,picked,onPick}:{survey:AdminSurvey;scores:boolea
  const dots:MatrixDot[]=[...rows.map(r=>({key:r.key,x:r.x,y:r.y,label:r.name,tone:'other' as const,prev:r.prev})),...(survey.average?[{key:'avg',x:survey.average.x,y:survey.average.y,label:dt('Average'),tone:'team' as const}]:[])];
  return <div className="mt-5 rounded-2xl bg-slate-50 p-4">
   <div className="flex flex-wrap items-baseline justify-between gap-2"><p className="font-extrabold text-slate-900">{survey.code} · {th?survey.titleTh:survey.titleEn}</p>{survey.average&&<p className="text-xs font-semibold text-slate-600"><span className="mr-1 inline-block h-2.5 w-2.5 rounded-full bg-sky-500"/>{dt('Average')} {x} {survey.average.x.toFixed(1)} · {y} {survey.average.y.toFixed(1)}</p>}</div>
-  {!scores&&<p className="mt-3 flex items-center gap-2 rounded-xl bg-white p-3 text-xs text-slate-600"><Lock className="h-4 w-4 shrink-0"/>{dt('Only HR and the CEO see each person’s answers.')}</p>}
+  {!scores&&<p className="mt-3 flex items-center gap-2 rounded-xl bg-white p-3 text-xs text-slate-600"><Lock className="h-4 w-4 shrink-0"/>{dt('Only HR, admin and the CEO see each person’s answers.')}</p>}
   <div className="mt-4 grid gap-4 md:grid-cols-2">
    <div className="rounded-2xl bg-white p-3"><Matrix x={x} y={y} dots={scores?dots:dots.filter(d=>d.key==='avg')} picked={picked} onPick={scores?k=>onPick(k===picked?null:k):undefined}/></div>
    {scores&&<ul className="max-h-72 divide-y divide-slate-100 overflow-y-auto rounded-2xl bg-white">{rows.map(r=><li key={r.key}><button type="button" onClick={()=>onPick(r.key===picked?null:r.key)} className={`flex w-full items-center gap-3 px-3 py-2 text-left ${picked===r.key?'bg-amber-50':''}`}>

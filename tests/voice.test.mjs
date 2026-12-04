@@ -5,6 +5,7 @@ const files=JSON.parse(readFileSync('tests/leave-policy.test.mjs','utf8').match(
 const later=readdirSync('n8n/sql').filter(f=>/^0(4[3-9]|[5-9]\d)_/.test(f)).sort().map(f=>f.replace('.sql',''));
 for(const f of [...files,...later])await db.exec(readFileSync('n8n/sql/'+f+'.sql','utf8'));
 await db.exec(readFileSync('n8n/sql/106_editable_surveys.sql','utf8'));
+for(let i=0;i<2;i++)await db.exec(readFileSync('n8n/sql/113_admin_sees_survey_answers.sql','utf8'));
 const dash=async(operation,body={},token='a')=>(await q('SELECT tbs_dashboard_auth($1::jsonb) r',[JSON.stringify({operation,sessionHash:token.repeat(64),body})]))[0].r;
 const emp=async(operation,payload)=>(await q('SELECT tbs_cancellation($1,$2::jsonb) r',[operation,JSON.stringify(payload)]))[0].r;
 const P='U'+'4'.repeat(32),L='U'+'5'.repeat(32),X='U'+'6'.repeat(32),Y='U'+'3'.repeat(32),Z='U'+'2'.repeat(32);
@@ -71,8 +72,9 @@ test('HR opens a survey round, staff answer and see their own dot',async()=>{
  o=await dash('voice-overview');
  const r=o.surveys.find(s=>s.code==='M1');
  assert.equal(r.round.answered,1);assert.equal(r.responses[0].name.includes('Ploy'),true);
- assert.equal((await dash('voice-overview',{},'b')).surveys.find(s=>s.code==='M1').responses.length,0);
- assert.equal((await dash('voice-overview',{},'b')).scores,false);
+ const admin=await dash('voice-overview',{},'b');
+ assert.equal(admin.scores,true);assert.deepEqual(admin.surveys,o.surveys);
+ assert.equal((await dash('voice-overview',{},'c')).surveys,undefined);
  await dash('voice-round-close',{code:'M1'});
  assert.equal((await emp('voice-answer',{accountId:P,roundId:m1.roundId,x:five,y:five})).statusCode,409);
  await dash('voice-round-open',{code:'M1'});

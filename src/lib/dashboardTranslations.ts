@@ -967,7 +967,7 @@ export const dashboardThai: Record<string, string> = {
  "Not sent yet": "ยังไม่ได้ส่ง",
  "Nothing here yet.": "ยังไม่มีรายการ",
  "On for everyone": "เปิดให้ทุกคน",
- "Only HR and the CEO see each person’s answers.": "เฉพาะ HR และ CEO เห็นคำตอบรายคน",
+ "Only HR, admin and the CEO see each person’s answers.": "เฉพาะ HR แอดมิน และ CEO เห็นคำตอบรายคน",
  "Open": "เปิดอยู่",
  "Open since {0}": "เปิดตั้งแต่ {0}",
  "Open topics": "หัวข้อที่เปิดอยู่",

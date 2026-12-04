@@ -36,10 +36,10 @@ const responses:{round:number;userId:string;aboutId:string|null;x:number;y:numbe
 const prev:Record<string,{x:number;y:number}>={yai:{x:3.3,y:1.3},lek:{x:4,y:3.7}};
 const mineFeedback=()=>items.filter(i=>i.userId==='ploy').sort((a,b)=>b.createdAt.localeCompare(a.createdAt)).map(({id,body,status,reply,repliedAt,seen,createdAt})=>({id,body,status,reply,repliedAt,seen,createdAt}));
 const state=()=>({access:true,feedback:mineFeedback(),surveys:surveys.filter(s=>rounds[s.code]&&!rounds[s.code].closedAt).map(s=>{const r=rounds[s.code];const m=responses.find(x=>x.round===r.id&&x.userId==='ploy');return {...s,roundId:r.id,openedAt:r.openedAt,lead:s.about==='lead'?'Lek Lead (Lek)':null,mine:m?{x:m.x,y:m.y,at:m.at}:null};}),team:params.get('as')==='lead'?{roundId:3,count:3,x:4,y:3}:null});
-const overview=()=>({scores:params.get('as')!=='admin',settings:{enabled,updatedAt:ago(1),updatedBy:'hr'},people,
+const overview=()=>({scores:true,settings:{enabled,updatedAt:ago(1),updatedBy:'hr'},people,
  feedback:items.map(i=>({...i,name:name(i.userId),department:dept(i.userId)})),
  surveys:surveys.map(s=>{const r=rounds[s.code];const rs=r?responses.filter(x=>x.round===r.id):[];return {...s,invited:s.about==='lead'?4:6,rounds:r?1:0,round:r?{...r,answered:rs.length}:null,
-  responses:params.get('as')==='admin'?[]:rs.map(x=>({userId:x.userId,name:name(x.userId),department:dept(x.userId),aboutId:x.aboutId,about:x.aboutId?name(x.aboutId):null,x:x.x,y:x.y,at:x.at,prev:s.about==='self'?prev[x.userId]??null:null})),
+  responses:rs.map(x=>({userId:x.userId,name:name(x.userId),department:dept(x.userId),aboutId:x.aboutId,about:x.aboutId?name(x.aboutId):null,x:x.x,y:x.y,at:x.at,prev:s.about==='self'?prev[x.userId]??null:null})),
   average:rs.length?{x:rs.reduce((a,x)=>a+x.x,0)/rs.length,y:rs.reduce((a,x)=>a+x.y,0)/rs.length}:null};})});
 window.fetch=async(input,init)=>{
  const url=String(input);if(!url.startsWith('/api/'))return realFetch(input,init);
