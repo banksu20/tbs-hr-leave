@@ -3,7 +3,7 @@ import {useNavigate,useSearchParams} from 'react-router-dom';
 import {createPortal} from 'react-dom';
 import {AlertTriangle,ArrowLeft,Bike,BookOpen,Briefcase,Building2,Camera,Car,CarTaxiFront,Check,CheckCircle2,ChevronRight,Clock,ExternalLink,FileText,Flag,Home,ImagePlus,Link2,Loader2,MapPin,Navigation,Paperclip,Plus,Receipt,Search,ShieldCheck,Smartphone,Trash2,X,Landmark} from 'lucide-react';
 import {useLanguage} from '@/hooks/useLanguage';
-import {currentPosition,findPlaces,loadTravel,money,prepareFile,readReceipt,receiptUrl,travelAction,TravelError,type Fix,type Place,type ReceiptKind,type ReceiptRead,type TravelState,type TripDetail,type TripReceipt,type TripStatus,type TripSummary,type TravelMode,flagLabel,tripDate,modeName,monthSummary,perKm,statusLabel} from '@/lib/travel';
+import {crmClients,crmQuotation,type CrmClient,currentPosition,findPlaces,loadTravel,money,prepareFile,readReceipt,receiptUrl,travelAction,TravelError,type Fix,type Place,type ReceiptKind,type ReceiptRead,type TravelState,type TripDetail,type TripReceipt,type TripStatus,type TripSummary,type TravelMode,flagLabel,tripDate,modeName,monthSummary,perKm,statusLabel} from '@/lib/travel';
 
 import type {T} from '@/lib/travel';
 import {KBANK,accountText,bankEn} from '@/lib/banks';
@@ -56,24 +56,63 @@ function PlacePicker({text,value,onChange}:{text:T;value:Place|null;onChange:(p:
  </div>;
 }
 
+type ClientChoice={name:string;quote:string|null;newQuote?:{leadId?:number;clientName:string;companyName:string;requestKey:string}};
+const quoteFor=async(c:ClientChoice)=>c.newQuote?crmQuotation(c.newQuote):c.quote??'';
+const clientTitle=(c:CrmClient)=>c.company||c.name;
+
+function ClientPicker({text,deal,value,onChange,white}:{text:T;deal:boolean;value:ClientChoice|null;onChange:(c:ClientChoice|null)=>void;white?:boolean}){
+ const [query,setQuery]=useState(''),[list,setList]=useState<CrmClient[]|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[manual,setManual]=useState(false),[name,setName]=useState(''),[ref,setRef]=useState('');
+ const requestKey=useMemo(()=>crypto.randomUUID(),[]);
+ const seq=useRef(0);
+ useEffect(()=>{if(manual)return;const n=++seq.current;const t=setTimeout(async()=>{setBusy(true);setError('');try{const l=await crmClients(query.trim());if(n===seq.current)setList(l);}catch(e){if(n!==seq.current)return;const x=e as TravelError;setError(x.message);if(x.status===404||x.status===503)setManual(true);}finally{if(n===seq.current)setBusy(false);}},query?400:0);return()=>clearTimeout(t);},[query,manual]);
+ const typed=(n:string,r:string)=>{setName(n);setRef(r);onChange(n.trim()?{name:n.trim(),quote:deal&&r.trim()?r.trim():null}:null);};
+ const field=input+(white?' bg-white':'');
+ if(manual)return <div className="space-y-2">
+  {error&&<p className="rounded-xl bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">{error}</p>}
+  <div className="relative"><Briefcase className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-slate-400"/><input value={name} maxLength={160} onChange={e=>typed(e.target.value,ref)} aria-label={text('Client','ลูกค้า')} placeholder={text('Company or contact name','ชื่อบริษัทหรือผู้ติดต่อ')} className={field+' pl-10'}/></div>
+  {deal&&<input value={ref} maxLength={120} onChange={e=>typed(name,e.target.value)} aria-label={text('Quotation no. (optional)','เลขใบเสนอราคา (ไม่บังคับ)')} placeholder={text('Quotation no. (optional)','เลขใบเสนอราคา (ไม่บังคับ)')} className={field}/>}
+ </div>;
+ if(value)return <div className="flex items-center gap-3 rounded-2xl border border-sky-200 bg-sky-50 p-3">
+  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-sky-600 text-white"><Briefcase className="h-5 w-5"/></span>
+  <span className="min-w-0 flex-1"><span className="block text-sm font-semibold leading-snug text-slate-900">{value.name}</span>
+   {deal&&<span className="mt-0.5 block text-xs font-medium text-sky-800">{value.newQuote?text('New quotation · the CRM gives the number when you continue','ใบเสนอราคาใหม่ · CRM จะออกเลขให้เมื่อกดต่อไป'):value.quote?text(`Quotation ${value.quote}`,`ใบเสนอราคา ${value.quote}`):''}</span>}</span>
+  <button type="button" onClick={()=>onChange(null)} className="shrink-0 rounded-xl bg-white px-3 py-2 text-xs font-bold text-slate-600 shadow-sm">{text('Change','เปลี่ยน')}</button></div>;
+ const fresh=(c:{leadId:number|null;name:string;company:string})=>({leadId:c.leadId??undefined,clientName:c.name||c.company,companyName:c.company,requestKey});
+ const pick=(c:CrmClient,quote:string|null,isNew=false)=>onChange({name:clientTitle(c),quote,...(isNew?{newQuote:fresh(c)}:{})});
+ const q=query.trim();
+ return <div className="space-y-2.5">
+  <div className="relative"><Search className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-slate-400"/><input value={query} maxLength={80} onChange={e=>setQuery(e.target.value)} aria-label={text('Search my CRM clients','ค้นหาลูกค้าของฉันใน CRM')} placeholder={text('Search my CRM clients','ค้นหาลูกค้าของฉันใน CRM')} className={field+' pr-10 pl-10'}/>{busy&&<Loader2 className="absolute top-1/2 right-4 h-4 w-4 -translate-y-1/2 animate-spin text-slate-400"/>}</div>
+  {error&&<p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">{error}</p>}
+  {list&&<div className="overflow-hidden rounded-2xl border border-slate-200 bg-white"><ul className="max-h-80 divide-y divide-slate-100 overflow-y-auto">
+   {list.map(c=><li key={`${c.leadId??'q'}-${clientTitle(c)}-${c.quotations[0]?.number??''}`} className="px-4 py-3">
+    {deal?<><p className="text-sm font-semibold text-slate-900">{clientTitle(c)}{c.company&&c.name&&c.company!==c.name&&<span className="font-normal text-slate-500"> · {c.name}</span>}</p>
+     <div className="mt-2 flex flex-wrap gap-1.5">{c.quotations.map(x=><button key={x.number} type="button" onClick={()=>pick(c,x.number)} className="rounded-full bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-800 ring-1 ring-sky-200 hover:bg-sky-100">{x.number} · {x.status}</button>)}
+      <button type="button" onClick={()=>pick(c,null,true)} className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50"><Plus className="h-3 w-3"/>{text('New quotation','ใบเสนอราคาใหม่')}</button></div></>
+    :<button type="button" onClick={()=>pick(c,null)} className="flex w-full items-center gap-3 text-left text-sm"><span className="flex-1 font-semibold text-slate-900">{clientTitle(c)}{c.company&&c.name&&c.company!==c.name&&<span className="font-normal text-slate-500"> · {c.name}</span>}</span><ChevronRight className="h-4 w-4 text-slate-300"/></button>}
+   </li>)}
+   {list.length===0&&<li className="px-4 py-3 text-xs text-slate-500">{q?text('None of your CRM clients match.','ไม่พบลูกค้าของคุณใน CRM'):text('You have no clients in the CRM yet.','ยังไม่มีลูกค้าของคุณใน CRM')}</li>}
+   {q.length>=2&&<li><button type="button" onClick={()=>onChange({name:q,quote:null,...(deal?{newQuote:fresh({leadId:null,name:q,company:q})}:{})})} className="flex w-full items-center gap-2 bg-slate-50 px-4 py-3 text-left text-xs font-semibold text-slate-700 hover:bg-slate-100"><Plus className="h-4 w-4"/>{deal?text(`New client “${q}” with a new quotation`,`ลูกค้าใหม่ “${q}” พร้อมใบเสนอราคาใหม่`):text(`New client “${q}”`,`ลูกค้าใหม่ “${q}”`)}</button></li>}
+  </ul></div>}
+ </div>;
+}
+
 function StartForm({state,text,run}:{state:TravelState;text:T;run:Run}){
- const [client,setClient]=useState(''),[place,setPlace]=useState<Place|null>(null),[purpose,setPurpose]=useState<'deal'|'care'>('deal'),[dealRef,setDealRef]=useState('');
+ const [client,setClient]=useState<ClientChoice|null>(null),[place,setPlace]=useState<Place|null>(null),[purpose,setPurpose]=useState<'deal'|'care'>('deal');
  const [mode,setMode]=useState<TravelMode>('car'),[appointment,setAppointment]=useState(''),[from,setFrom]=useState<'office'|'home'>('office');
  const homeOk=!!appointment&&appointment<state.settings.homeCutoff;
  useEffect(()=>{if(!homeOk&&from==='home')setFrom('office');},[homeOk,from]);
- const ready=client.trim()&&place&&appointment;
- const missing=!client.trim()?text('Add the client name','ใส่ชื่อลูกค้า'):!place?text('Choose where you are going','เลือกสถานที่ที่จะไป'):!appointment?text('Add the appointment time','ใส่เวลานัด'):'';
+ const ready=client&&place&&appointment;
+ const missing=!client?text('Choose the client','เลือกลูกค้า'):!place?text('Choose where you are going','เลือกสถานที่ที่จะไป'):!appointment?text('Add the appointment time','ใส่เวลานัด'):'';
  const start=()=>run(async()=>{
   const pos=from==='home'?await currentPosition():null;
-  return travelAction('start',{purpose,dealRef:purpose==='deal'?dealRef:'',mode,startFrom:from,clientName:client.trim(),destLat:place!.lat,destLng:place!.lng,destLabel:place!.label,appointment,...(pos?{lat:pos.lat,lng:pos.lng,accuracy:pos.accuracy}:{})});
+  const dealRef=purpose==='deal'?await quoteFor(client!):'';
+  return travelAction('start',{purpose,dealRef,mode,startFrom:from,clientName:client!.name,destLat:place!.lat,destLng:place!.lng,destLabel:place!.label,appointment,...(pos?{lat:pos.lat,lng:pos.lng,accuracy:pos.accuracy}:{})});
  });
  return <section className={card+' space-y-6'}>
   <div className="flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-2xl bg-sky-100 text-sky-700"><Navigation className="h-5 w-5"/></span><div><h2 className="text-lg font-bold text-slate-900">{text('Start a trip','เริ่มทริป')}</h2><p className="text-xs text-slate-500">{text('Tap start when you leave. Distance is measured by road.','กดเริ่มตอนออกเดินทาง ระบบวัดระยะตามถนนจริง')}</p></div></div>
-  <div><label className={label} htmlFor="travel-client">{text('Client','ลูกค้า')}</label>
-   <div className="relative"><Briefcase className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-slate-400"/><input id="travel-client" value={client} maxLength={160} onChange={e=>setClient(e.target.value)} placeholder={text('Company or contact name','ชื่อบริษัทหรือผู้ติดต่อ')} className={input+' pl-10'}/></div></div>
+  <div><span className={label}>{text('Purpose','วัตถุประสงค์')}</span><Segmented<'deal'|'care'> value={purpose} onChange={p=>{setPurpose(p);setClient(null);}} options={[['deal',text('Close a deal','ปิดดีล')],['care',text('Customer care','ดูแลลูกค้า')]]}/></div>
+  <div><span className={label}>{text('Client','ลูกค้า')}</span><ClientPicker key={purpose} text={text} deal={purpose==='deal'} value={client} onChange={setClient}/></div>
   <div><span className={label}>{text('Where are you going?','ไปที่ไหน')}</span><PlacePicker text={text} value={place} onChange={setPlace}/></div>
-  <div><span className={label}>{text('Purpose','วัตถุประสงค์')}</span><Segmented<'deal'|'care'> value={purpose} onChange={setPurpose} options={[['deal',text('Close a deal','ปิดดีล')],['care',text('Customer care','ดูแลลูกค้า')]]}/>
-   {purpose==='deal'&&<input value={dealRef} maxLength={120} onChange={e=>setDealRef(e.target.value)} placeholder={text('Deal or quotation no. (optional)','เลขดีลหรือใบเสนอราคา (ไม่บังคับ)')} className={input+' mt-2'}/>}</div>
   <div><span className={label}>{text('Travel by','เดินทางโดย')}</span><Tiles<TravelMode> value={mode} onChange={setMode} options={[['car',text('My car','รถส่วนตัว'),text(`฿${money(state.settings.rate)}/km`,`฿${money(state.settings.rate)}/กม.`),<Car key="c" className="h-5 w-5"/>],...(state.settings.motorcycleRate?[['motorcycle',text('Motorcycle','มอเตอร์ไซค์'),text(`฿${money(state.settings.motorcycleRate)}/km`,`฿${money(state.settings.motorcycleRate)}/กม.`),<Bike key="m" className="h-5 w-5"/>] as [TravelMode,string,string,React.ReactNode]]:[]),['grab','Grab',text('By receipt','ตามใบเสร็จ'),<Smartphone key="g" className="h-5 w-5"/>],['taxi',text('Taxi','แท็กซี่'),text('By receipt','ตามใบเสร็จ'),<CarTaxiFront key="t" className="h-5 w-5"/>]]}/></div>
   <div><label className={label} htmlFor="travel-time">{text('Appointment time','เวลานัด')}</label>
    <div className="relative"><Clock className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-slate-400"/><input id="travel-time" type="time" value={appointment} onChange={e=>setAppointment(e.target.value)} className={input+' pl-10'}/></div></div>
@@ -192,7 +231,7 @@ function ReceiptSheet({trip,receipt,text,run,onClose}:{trip:TripDetail;receipt:T
 type Node={key:string;title:string;sub?:string;icon:React.ReactNode;state:'done'|'next'|'todo';at?:string;leg?:{km:number;amount:number;capped:boolean};stopId?:number;manual?:boolean};
 
 function OpenTrip({trip,text,run,onForm}:{trip:TripDetail;text:T;run:Run;onForm:()=>void}){
- const [adding,setAdding]=useState(false),[client,setClient]=useState(''),[dealRef,setDealRef]=useState(''),[place,setPlace]=useState<Place|null>(null),[confirmCancel,setConfirmCancel]=useState(false);
+ const [adding,setAdding]=useState(false),[client,setClient]=useState<ClientChoice|null>(null),[place,setPlace]=useState<Place|null>(null),[confirmCancel,setConfirmCancel]=useState(false);
  const [noGps,setNoGps]=useState<{action:'arrive'|'return';stopId?:number;forgot?:boolean}|null>(null),[reason,setReason]=useState('');
  const last=trip.points[trip.points.length-1];
  const back=last?.kind==='return_office';
@@ -206,7 +245,7 @@ function OpenTrip({trip,text,run,onForm}:{trip:TripDetail;text:T;run:Run;onForm:
  const arrive=(stopId:number)=>run(async()=>{const p=await locate({action:'arrive',stopId});return gpsCheck(p,()=>travelAction('arrive',{tripId:trip.id,stopId,prevPointId:last.id,...p}));});
  const ret=()=>run(async()=>{const p=await locate({action:'return'});return gpsCheck(p,()=>travelAction('return',{tripId:trip.id,prevPointId:last.id,...p}));});
  const withoutGps=()=>run(async()=>{const s=await travelAction(noGps!.action,{tripId:trip.id,prevPointId:last.id,...(noGps!.stopId!=null?{stopId:noGps!.stopId}:{}),manualReason:reason.trim()});setNoGps(null);setReason('');return s;});
- const addStop=()=>run(async()=>{const s=await travelAction('add-stop',{tripId:trip.id,dealRef:trip.purpose==='deal'?dealRef:'',clientName:client.trim(),destLat:place!.lat,destLng:place!.lng,destLabel:place!.label});setAdding(false);setClient('');setDealRef('');setPlace(null);return s;});
+ const addStop=()=>run(async()=>{const dealRef=trip.purpose==='deal'?await quoteFor(client!):'';const s=await travelAction('add-stop',{tripId:trip.id,dealRef,clientName:client!.name,destLat:place!.lat,destLng:place!.lng,destLabel:place!.label});setAdding(false);setClient(null);setPlace(null);return s;});
  const legTo=(pointId?:number)=>pointId==null?undefined:trip.legs.find(l=>l.to===pointId);
  const startPoint=trip.points[0];
  const nodes:Node[]=[
@@ -259,10 +298,9 @@ function OpenTrip({trip,text,run,onForm}:{trip:TripDetail;text:T;run:Run;onForm:
    </div>}
    {adding&&<div className="mt-5 space-y-3 rounded-2xl bg-slate-50 p-4">
     <p className="text-sm font-bold text-slate-800">{text('Next client','ลูกค้ารายต่อไป')}</p>
-    <div className="relative"><Briefcase className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-slate-400"/><input value={client} maxLength={160} onChange={e=>setClient(e.target.value)} placeholder={text('Client','ลูกค้า')} className={input+' bg-white pl-10'}/></div>
-    {trip.purpose==='deal'&&<input value={dealRef} maxLength={120} onChange={e=>setDealRef(e.target.value)} aria-label={text('Deal or quotation no. (optional)','เลขดีลหรือใบเสนอราคา (ไม่บังคับ)')} placeholder={text('Deal or quotation no. (optional)','เลขดีลหรือใบเสนอราคา (ไม่บังคับ)')} className={input+' bg-white'}/>}
+    <ClientPicker text={text} deal={trip.purpose==='deal'} value={client} onChange={setClient} white/>
     <PlacePicker text={text} value={place} onChange={setPlace}/>
-    <div className="flex gap-2"><button type="button" disabled={!client.trim()||!place} onClick={()=>void addStop()} className="flex-1 rounded-2xl bg-sky-600 py-3 text-sm font-bold text-white disabled:bg-slate-300">{text('Add client','เพิ่มลูกค้า')}</button><button type="button" onClick={()=>setAdding(false)} className="rounded-2xl bg-white px-5 text-sm font-semibold text-slate-600 ring-1 ring-slate-200">{text('Cancel','ยกเลิก')}</button></div>
+    <div className="flex gap-2"><button type="button" disabled={!client||!place} onClick={()=>void addStop()} className="flex-1 rounded-2xl bg-sky-600 py-3 text-sm font-bold text-white disabled:bg-slate-300">{text('Add client','เพิ่มลูกค้า')}</button><button type="button" onClick={()=>setAdding(false)} className="rounded-2xl bg-white px-5 text-sm font-semibold text-slate-600 ring-1 ring-slate-200">{text('Cancel','ยกเลิก')}</button></div>
    </div>}
   </section>
 

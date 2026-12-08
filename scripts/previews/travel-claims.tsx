@@ -60,6 +60,8 @@ window.fetch=async(input,init)=>{
   if(!b)return json(state());
   const t=trips.find(x=>x.id===b.tripId);
   switch(b.action){
+   case 'crm-clients':{const all=[{leadId:41,name:'Khun Somchai',company:'Central Pattana',quotations:[{number:'Q2026/2014',status:'Draft'},{number:'Q2026/2005',status:'Approved'}]},{leadId:42,name:'Khun Mai',company:'Siam Piwat',quotations:[]},{leadId:null,name:'Khun Nok',company:'Bangkok Dusit',quotations:[{number:'Q2026/2011',status:'Sent'}]}];const q=String(b.query||'').toLowerCase();return json({ok:true,clients:all.filter(c=>!q||(c.name+c.company+c.quotations.map(x=>x.number).join()).toLowerCase().includes(q))});}
+   case 'crm-quotation':return json({ok:true,quotationNumber:'Q2026/2020'});
    case 'place':return json({ok:true,places:/maps|goo\.gl/.test(b.query)?[{...client,label:'Central World, Ratchadamri Rd'}]:[{...client,label:'Central World, 4 Ratchadamri Rd, Pathum Wan, Bangkok'},{lat:13.7563,lng:100.5018,label:'Central World Plaza Food Hall, Bangkok'}]});
    case 'start':{const id=++seq;fix={...client,accuracy:14};trips.unshift({id,date:today,purpose:b.purpose,dealRef:b.dealRef||null,mode:b.mode,startFrom:b.startFrom,appointment:b.appointment,rate:b.mode==='motorcycle'?settings.motorcycleRate??7:settings.rate,status:'open',flags:[],autoClosed:false,submittedAt:null,decidedAt:null,decidedBy:null,decisionNote:null,paidAt:null,user:'me',employee:'Somchai Jaidee (Som)',department:'Sale',
     stops:[{id:++seq,seq:1,clientName:b.clientName,label:b.destLabel,lat:b.destLat,lng:b.destLng,arrivedAt:null}],points:[{id:++seq,kind:b.startFrom==='home'?'start_home':'start_office',stopId:null,lat:b.lat??office.lat,lng:b.lng??office.lng,accuracy:b.accuracy??null,at:now()}],legs:[],receipts:[]});return json(state());}

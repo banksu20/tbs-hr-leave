@@ -1,7 +1,7 @@
 import type {VercelRequest,VercelResponse} from '../_lib/platform.js';import {z} from 'zod';
 import {headerValue,json} from '../_lib/http.js';import {verifyLineIdentity} from '../_lib/lineIdentity.js';import {n8nPost} from '../_lib/n8nClient.js';
 import {createHash,createHmac,timingSafeEqual} from 'node:crypto';
-import {findPlaces,MapsError,routeImage,routeKm} from '../_lib/maps.js';import {readReceipt,type ReceiptRead} from '../_lib/readReceipt.js';import {webhookSecret} from '../_lib/webhookSecret.js';
+import {findPlaces,MapsError,routeImage,routeKm} from '../_lib/maps.js';import {CrmError,crmClients,crmQuotation,type CrmPerson} from '../_lib/crm.js';import {readReceipt,type ReceiptRead} from '../_lib/readReceipt.js';import {webhookSecret} from '../_lib/webhookSecret.js';
 const lat=z.number().min(-90).max(90),lng=z.number().min(-180).max(180),acc=z.number().min(0).max(100000).optional();
 const time=z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 const id=z.number().int().positive();
@@ -10,6 +10,8 @@ const readShape=z.object({amount:z.number().positive().max(100000).nullable(),da
 const file={mime:z.enum(['image/jpeg','image/png','application/pdf']),content:z.string().min(10).max(4000004)};
 const schema=z.discriminatedUnion('action',[
  z.object({action:z.literal('place'),query:z.string().trim().min(2).max(2000)}),
+ z.object({action:z.literal('crm-clients'),query:z.string().trim().max(80).default('')}),
+ z.object({action:z.literal('crm-quotation'),leadId:id.optional(),clientName:z.string().trim().min(1).max(160),companyName:z.string().trim().max(160).default(''),requestKey:z.string().regex(/^[A-Za-z0-9-]{8,80}$/)}),
  z.object({action:z.literal('start'),purpose:z.enum(['deal','care']),dealRef:z.string().trim().max(120).default(''),mode:z.enum(['car','motorcycle','grab','taxi']),startFrom:z.enum(['office','home']),clientName:z.string().trim().min(1).max(160),destLat:lat,destLng:lng,destLabel:z.string().max(300).default(''),appointment:time,lat:lat.optional(),lng:lng.optional(),accuracy:acc}),
  z.object({action:z.literal('add-stop'),tripId:id,dealRef:z.string().trim().max(120).default(''),clientName:z.string().trim().min(1).max(160),destLat:lat,destLng:lng,destLabel:z.string().max(300).default('')}),
  z.object({action:z.literal('arrive'),tripId:id,stopId:id,prevPointId:id,lat:lat.optional(),lng:lng.optional(),accuracy:acc,manualReason:manual}),
@@ -62,6 +64,14 @@ export default async function handler(req:VercelRequest,res:VercelResponse){
   const p=schema.safeParse(req.body);if(!p.success)return json(res,422,{error:'Check the details and try again.'});
   const b=p.data;
   if(b.action==='place')return json(res,200,{ok:true,places:await findPlaces(b.query)});
+  if(b.action==='crm-clients'||b.action==='crm-quotation'){
+   const who=await call('travel-crm-who',{accountId}) as (State&CrmPerson)|undefined;
+   if(!who?.ok)return json(res,Number(who?.statusCode)||503,{error:who?.error||'Service unavailable'});
+   const person={email:who.email,name:who.name,nickname:who.nickname};
+   if(b.action==='crm-clients')return json(res,200,{ok:true,clients:await crmClients(person,b.query)});
+   const {action:_a,...q}=b;void _a;
+   return json(res,200,{ok:true,quotationNumber:await crmQuotation(person,q)});
+  }
   if(b.action==='route-map')return json(res,200,{ok:true,image:await routeImage(b.points)});
   if(b.action==='receipt-read'){
    const content=fileOk(b.mime,b.content);if(!content)return json(res,422,{error:'Use a photo or PDF up to 3 MB.'});
@@ -106,7 +116,7 @@ export default async function handler(req:VercelRequest,res:VercelResponse){
   if(!out||out.ok!==true)return json(res,Number(out?.statusCode)||503,out??{error:'Service unavailable'});
   return json(res,200,out);
  }catch(e){
-  if(e instanceof MapsError)return json(res,e.status,{error:e.message});
+  if(e instanceof MapsError||e instanceof CrmError)return json(res,e.status,{error:e.message});
   return json(res,Number((e as {status?:number}).status)||503,{error:(e as Error).message||'Service unavailable'});
  }
 }

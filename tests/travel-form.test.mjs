@@ -369,3 +369,13 @@ test('each trip has its own form that accounting can edit, reset and email witho
  assert.equal((await dash('travel-trip-form',{tripId:open})).statusCode,404);
  assert.equal((await dash('travel-trip-form',{tripId:'x'})).statusCode,404);
 });
+
+test('the CRM link learns who is searching from HR and refuses people without travel claims',async()=>{
+ for(let i=0;i<2;i++)await db.exec(readFileSync('n8n/sql/117_crm_clients.sql','utf8'));
+ await q("UPDATE tbs_employees SET work_email='intuon@tbs-marketing.com' WHERE user_id=$1",[S]);
+ const me=await emp('travel-crm-who',{accountId:S});
+ assert.deepEqual([me.ok,me.email,me.nickname],[true,'intuon@tbs-marketing.com','Ko']);assert.ok(me.name.length>1);
+ const nobody=await emp('travel-crm-who',{accountId:'U00000000000000000000000000000000'});
+ assert.equal(nobody.statusCode,403);
+ assert.equal((await emp('travel-state',{accountId:S})).ok,true);
+});

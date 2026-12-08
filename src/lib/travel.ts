@@ -27,6 +27,9 @@ export const travelAction=(action:string,body:Record<string,unknown>={})=>call<T
 export const loadOwnForm=(tripId:number)=>call<import('./hrAdmin').TravelFormData>({action:'form-own',tripId});
 export const ownRouteImage=(points:{lat:number;lng:number;label:string}[])=>call<{image:string}>({action:'route-map',points}).then(b=>b.image);
 export const findPlaces=async(query:string)=>(await call<{places:Place[]}>({action:'place',query})).places;
+export interface CrmClient {leadId:number|null;name:string;company:string;quotations:{number:string;status:string}[]}
+export const crmClients=async(query:string)=>(await call<{clients:CrmClient[]}>({action:'crm-clients',query})).clients;
+export const crmQuotation=async(b:{leadId?:number;clientName:string;companyName:string;requestKey:string})=>(await call<{quotationNumber:string}>({action:'crm-quotation',...b})).quotationNumber;
 export const readReceipt=async(mime:string,content:string)=>{const r=await call<{read:ReceiptRead;readSig:string}>({action:'receipt-read',mime,content});return {read:r.read,sig:r.readSig};};
 export async function receiptUrl(id:string){
  const r=await fetch(`/api/travel?receipt=${encodeURIComponent(id)}`,{headers:{Authorization:`Bearer ${token()}`}});
