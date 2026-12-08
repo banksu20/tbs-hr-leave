@@ -13,22 +13,25 @@ const handler=loadTS({
 const send=async body=>{calls=[];sent=[];const res={setHeader(){}};await handler({method:'POST',body},res);return res;};
 
 test('CRM search says it is not set up until the key is added',async()=>{
- delete process.env.CRM_API_KEY;
+ delete process.env.CEO_WEBHOOK_SECRET;delete process.env.ceowebhook;
  const r=await send({action:'crm-clients',query:'acme'});
  assert.equal(r.status,503);assert.match(r.body.error,/not set up/);assert.equal(sent.length,0);
 });
 
 test('staff search only their own CRM clients, matched by their HR work email',async()=>{
- process.env.CRM_API_KEY='k-test';
+ process.env.CEO_WEBHOOK_SECRET='k-test';
  reply={status:200,body:{success:true,clients:[{leadId:4,name:'Khun A',company:'Acme',quotations:[{number:'Q2026/2005',status:'Approved'}]}]}};
  let r=await send({action:'crm-clients',query:' acme '});
  assert.equal(r.status,200);assert.equal(r.body.clients[0].quotations[0].number,'Q2026/2005');
  assert.deepEqual(calls,['travel-crm-who']);
- assert.match(sent[0].url,/\/api\/webhooks\/n8n\/travel\/clients$/);assert.equal(sent[0].headers['x-api-key'],'k-test');
- assert.deepEqual(sent[0].body,{email:'intuon@tbs-marketing.com',name:'Alice Test',nickname:'Alice',query:'acme'});
+ assert.match(sent[0].url,/\/webhook\/crm$/);assert.equal(sent[0].headers['x-ceo-webhook-secret'],'k-test');
+ assert.deepEqual(sent[0].body,{op:'clients',payload:{email:'intuon@tbs-marketing.com',name:'Alice Test',nickname:'Alice',query:'acme'}});
  reply={status:404,body:{success:false}};
  r=await send({action:'crm-clients',query:''});
  assert.equal(r.status,404);assert.match(r.body.error,/CRM account/);
+ reply={status:404,body:{code:404,message:'webhook not registered'}};
+ r=await send({action:'crm-clients',query:''});
+ assert.equal(r.status,503);assert.match(r.body.error,/not set up/);
  who={ok:false,statusCode:403,error:'Travel claims are not turned on for you.'};
  r=await send({action:'crm-clients',query:''});
  assert.equal(r.status,403);assert.equal(sent.length,0);
@@ -39,7 +42,7 @@ test('a new quotation is created in the CRM once per request key',async()=>{
  reply={status:201,body:{success:true,quotationNumber:'Q2026/2013'}};
  let r=await send({action:'crm-quotation',leadId:4,clientName:'Khun A',companyName:'Acme',requestKey:'0b5c6c2e-1111-4a4a-9c9c-123456789abc'});
  assert.equal(r.status,200);assert.equal(r.body.quotationNumber,'Q2026/2013');
- assert.match(sent[0].url,/travel\/quotation$/);assert.equal(sent[0].body.requestKey,'0b5c6c2e-1111-4a4a-9c9c-123456789abc');assert.equal(sent[0].body.leadId,4);
+ assert.equal(sent[0].body.op,'quotation');assert.equal(sent[0].body.payload.requestKey,'0b5c6c2e-1111-4a4a-9c9c-123456789abc');assert.equal(sent[0].body.payload.leadId,4);
  assert.equal((await send({action:'crm-quotation',clientName:'X',requestKey:'bad key!'})).status,422);
  reply={status:403,body:{success:false}};
  r=await send({action:'crm-quotation',leadId:9,clientName:'B',requestKey:'0b5c6c2e-2222-4a4a-9c9c-123456789abc'});
