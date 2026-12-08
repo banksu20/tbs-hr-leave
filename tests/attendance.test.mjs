@@ -164,3 +164,27 @@ test('clocking in and out needs a photo that only HR, CEO and admin can open',as
  await q('SELECT tbs_attendance_purge()');
  assert.equal((await q('SELECT count(*)::int n FROM tbs_attendance_photos WHERE shift_id=$1',[s.id]))[0].n,0);
 });
+
+test('old clock-in photos and locations are removed every day even when nobody clocks in',async()=>{
+ for(let i=0;i<2;i++)await db.exec(readFileSync('n8n/sql/115_daily_attendance_purge.sql','utf8'));
+ const shift=async days=>{const [{id}]=await q(`INSERT INTO tbs_attendance_shifts(user_id,work_date,in_at,in_lat,in_lng,out_at,out_lat,out_lng) VALUES($1,(now()-make_interval(days=>$2))::date,now()-make_interval(days=>$2),13.7,100.5,now()-make_interval(days=>$2)+interval '6 hours',13.7,100.5) RETURNING id`,[X,days]);
+  await q("INSERT INTO tbs_attendance_photos(shift_id,kind,content) VALUES($1,'in',$2)",[id,Buffer.from(pic,'base64')]);return id;};
+ const left=async id=>(await q('SELECT x.in_lat IS NOT NULL loc,(SELECT count(*)::int FROM tbs_attendance_photos p WHERE p.shift_id=x.id) photos,tbs_attendance_worked(x.in_at,x.out_at) w FROM tbs_attendance_shifts x WHERE x.id=$1',[id]))[0];
+ const deliver=()=>q("SELECT count(*) FROM tbs_claim_line_batch('line')");
+ await q('UPDATE tbs_attendance_settings SET last_purge_date=NULL WHERE singleton');
+ const old=await shift(95),recent=await shift(10);
+ await deliver();
+ assert.deepEqual(await left(old),{loc:false,photos:0,w:300});
+ assert.deepEqual(await left(recent),{loc:true,photos:1,w:300});
+ const later=await shift(120);
+ await deliver();
+ assert.equal((await left(later)).photos,1,'runs once a day');
+ await q("UPDATE tbs_attendance_settings SET last_purge_date=tbs_bkk_today()-1 WHERE singleton");
+ await deliver();
+ assert.deepEqual(await left(later),{loc:false,photos:0,w:300});
+ await db.exec('BEGIN');
+ await db.exec("CREATE OR REPLACE FUNCTION tbs_attendance_purge() RETURNS integer LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'broken'; END $$");
+ await q("UPDATE tbs_attendance_settings SET last_purge_date=NULL WHERE singleton");
+ await deliver();
+ await db.exec('ROLLBACK');
+});
