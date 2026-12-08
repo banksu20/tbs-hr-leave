@@ -3,7 +3,7 @@ import {createPortal} from 'react-dom';
 import {AlertTriangle,ArrowLeft,CheckCircle2,FileText,Loader2,Mail,MailCheck,Plus,Printer,RotateCcw,Save,Trash2,ZoomIn,ZoomOut} from 'lucide-react';
 import {useDashboardText} from '@/hooks/useDashboardText';
 import {useLanguage} from '@/hooks/useLanguage';
-import {adminReceiptUrl,emailTravelForm,formNumbers,loadTravelForm,resetTravelForm,saveTravelForm,type Evidence,type FormRoute,type FormRow,type ReimbursementForm as Form,type TravelFormData} from '@/lib/hrAdmin';
+import {adminReceiptUrl,emailTravelForm,emailTripForm,formNumbers,loadTravelForm,loadTripForm,resetTravelForm,resetTripForm,saveTravelForm,saveTripForm,type Evidence,type FormRoute,type FormRow,type ReimbursementForm as Form,type TravelFormData} from '@/lib/hrAdmin';
 import {bahtText} from '@/lib/bahtText';
 import {accountText,bankEn,banks} from '@/lib/banks';
 import {F,dmy,enDate,fmt,num,routeLegend,routeTitle,thDate} from '@/lib/reimbursementText';
@@ -77,18 +77,18 @@ function RouteCard({r,own}:{r:FormRoute;own:boolean}){
  </div>;
 }
 
-export default function ReimbursementForm({month,userId,ownTrip,action,onClose}:{month:string;userId:string;ownTrip?:number;action?:ReactNode;onClose:()=>void}){
+export default function ReimbursementForm({month,userId,tripId,ownTrip,action,onClose}:{month:string;userId:string;tripId?:number;ownTrip?:number;action?:ReactNode;onClose:()=>void}){
  const own=ownTrip!=null;
  const dt=useDashboardText();const {language}=useLanguage();
  const [data,setData]=useState<TravelFormData|null>(null),[form,setForm]=useState<Form|null>(null),[dirty,setDirty]=useState(false),[busy,setBusy]=useState(''),[error,setError]=useState(''),[confirmReset,setConfirmReset]=useState(false),[confirmMail,setConfirmMail]=useState(false),[sent,setSent]=useState('');
  const take=(d:TravelFormData)=>{setData(d);setForm(d.form);setDirty(false);};
- useEffect(()=>{(ownTrip!=null?loadOwnForm(ownTrip).then(formNumbers):loadTravelForm(month,userId)).then(take).catch(e=>setError((e as Error).message));},[month,userId,ownTrip]);
+ useEffect(()=>{(ownTrip!=null?loadOwnForm(ownTrip).then(formNumbers):tripId!=null?loadTripForm(tripId):loadTravelForm(month,userId)).then(take).catch(e=>setError((e as Error).message));},[month,userId,tripId,ownTrip]);
  useEffect(()=>{const k=(e:KeyboardEvent)=>{if(e.key==='Escape'&&!dirty)onClose();};window.addEventListener('keydown',k);return ()=>window.removeEventListener('keydown',k);},[dirty,onClose]);
  const set=<K extends keyof Form>(k:K,v:Form[K])=>{setForm(f=>f&&{...f,[k]:v});setDirty(true);};
  const setRow=(i:number,patch:Partial<FormRow>)=>{setForm(f=>f&&{...f,rows:f.rows.map((r,j)=>j===i?{...r,...patch}:r)});setDirty(true);};
  const total=useMemo(()=>(form?.rows??[]).reduce((a,r)=>a+num(r.amount),0),[form]);
  const run=async(label:string,fn:()=>Promise<TravelFormData>)=>{setBusy(label);setError('');try{take(await fn());return true;}catch(e){setError((e as Error).message);return false;}finally{setBusy('');}};
- const save=()=>form?run('save',()=>saveTravelForm(month,userId,form)):Promise.resolve(false);
+ const save=()=>form?run('save',()=>tripId!=null?saveTripForm(tripId,form):saveTravelForm(month,userId,form)):Promise.resolve(false);
  const email=async()=>{
   setConfirmMail(false);setSent('');
   if(dirty&&!await save())return;
@@ -96,9 +96,9 @@ export default function ReimbursementForm({month,userId,ownTrip,action,onClose}:
   setBusy('email');setError('');
   try{
    const {maxEmailPdf,reimbursementPdfBase64}=await import('@/lib/reimbursementPdf');
-   const pdf=await reimbursementPdfBase64(form,data.evidence,month,data.routes??[]);
+   const pdf=await reimbursementPdfBase64(form,data.evidence,sheetLabel,data.routes??[]);
    if(pdf.length>maxEmailPdf)throw Error(dt('This PDF is too large to email. Print it instead.'));
-   const r=await emailTravelForm(month,userId,pdf);setSent(r.sentTo);if(r.lastEmail)setData(d=>d&&{...d,lastEmail:r.lastEmail});
+   const r=tripId!=null?await emailTripForm(tripId,pdf):await emailTravelForm(month,userId,pdf);setSent(r.sentTo);if(r.lastEmail)setData(d=>d&&{...d,lastEmail:r.lastEmail});
   }catch(e){setError((e as Error).message);}finally{setBusy('');}
  };
  const print=async()=>{if(dirty&&!await save())return;setTimeout(()=>window.print(),300);};
@@ -106,7 +106,8 @@ export default function ReimbursementForm({month,userId,ownTrip,action,onClose}:
  const fit=big?1:fitted;
  useEffect(()=>{const f=()=>setFit(Math.min(1,(window.innerWidth-16)/794));f();window.addEventListener('resize',f);return ()=>window.removeEventListener('resize',f);},[]);
  const shownMonth=data?.month||month;
- const monthLabel=!shownMonth?'':new Date(`${shownMonth}-01T00:00:00Z`).toLocaleDateString(language==='th'?'th-TH':'en-GB',{month:'long',year:'numeric',timeZone:'UTC'});
+ const monthLabel=data?.date?new Date(`${data.date.slice(0,10)}T00:00:00Z`).toLocaleDateString(language==='th'?'th-TH':'en-GB',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}):!shownMonth?'':new Date(`${shownMonth}-01T00:00:00Z`).toLocaleDateString(language==='th'?'th-TH':'en-GB',{month:'long',year:'numeric',timeZone:'UTC'});
+ const sheetLabel=data?.date?dmy(data.date.slice(0,10)):shownMonth;
  const when=(at:string)=>new Date(at).toLocaleString(language==='th'?'th-TH':'en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Bangkok'});
  const pad=Math.max(0,11-(form?.rows.length??0));
  const pages=chunk(data?.evidence??[],4);
@@ -124,9 +125,9 @@ export default function ReimbursementForm({month,userId,ownTrip,action,onClose}:
      </div>
      {own?<button type="button" onClick={()=>setBig(b=>!b)} className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700">{big?<ZoomOut className="h-4 w-4"/>:<ZoomIn className="h-4 w-4"/>}{big?dt('Fit'):dt('Enlarge')}</button>:<span className={`hidden shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold sm:inline-block ${dirty?'bg-amber-50 text-amber-800':'bg-slate-100 text-slate-600'}`}>{dirty?dt('Unsaved changes'):data?.saved?dt('Saved by {0}',[data.saved.updatedBy]):dt('Filled from the claims')}</span>}
     </div>
-    {own?<><p className="mt-2 text-xs text-slate-500">{dt('Preview of this trip. Accounting puts all your trips for the month on one form.')}</p>{error&&<p role="alert" className="mt-2 rounded-lg bg-rose-50 p-2.5 text-sm text-rose-700">{error}</p>}{form&&action&&<div className="mt-2">{action}</div>}</>:<>
+    {own?<><p className="mt-2 text-xs text-slate-500">{dt('This is the form for this trip. Accounting checks it before paying.')}</p>{error&&<p role="alert" className="mt-2 rounded-lg bg-rose-50 p-2.5 text-sm text-rose-700">{error}</p>}{form&&action&&<div className="mt-2">{action}</div>}</>:<>
     <div className="mt-2 grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:items-center sm:justify-end">
-     {confirmReset?<div className="col-span-3 flex flex-wrap items-center gap-2 sm:mr-auto"><span className="text-sm text-slate-700">{dt('Replace your edits with a fresh copy from the claims?')}</span><button type="button" disabled={!!busy} onClick={()=>{setConfirmReset(false);void run('reset',()=>resetTravelForm(month,userId));}} className="rounded-lg bg-rose-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">{dt('Yes, start over')}</button><button type="button" onClick={()=>setConfirmReset(false)} className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100">{dt('Cancel')}</button></div>
+     {confirmReset?<div className="col-span-3 flex flex-wrap items-center gap-2 sm:mr-auto"><span className="text-sm text-slate-700">{dt('Replace your edits with a fresh copy from the claims?')}</span><button type="button" disabled={!!busy} onClick={()=>{setConfirmReset(false);void run('reset',()=>tripId!=null?resetTripForm(tripId):resetTravelForm(month,userId));}} className="rounded-lg bg-rose-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">{dt('Yes, start over')}</button><button type="button" onClick={()=>setConfirmReset(false)} className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100">{dt('Cancel')}</button></div>
       :<button type="button" disabled={!data?.saved||!!busy} onClick={()=>setConfirmReset(true)} className="col-span-3 inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold text-slate-500 hover:bg-slate-100 disabled:hidden sm:order-first sm:mr-auto"><RotateCcw className="h-3.5 w-3.5"/>{dt('Start over from claims')}</button>}
      <button type="button" disabled={!dirty||!!busy} onClick={()=>void save()} className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">{busy==='save'?<Loader2 className="h-4 w-4 animate-spin"/>:<Save className="h-4 w-4"/>}{dt('Save')}</button>
      <button type="button" disabled={!form||!!busy||!data?.mailTo} onClick={()=>{setSent('');setConfirmMail(true);}} className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2.5 text-sm font-semibold text-sky-800 hover:bg-sky-100 disabled:opacity-50">{busy==='email'?<Loader2 className="h-4 w-4 animate-spin"/>:<Mail className="h-4 w-4"/>}<span className="truncate sm:hidden">{busy==='email'?dt('Making…'):dt('Email')}</span><span className="hidden truncate sm:inline">{busy==='email'?dt('Making the PDF…'):data?.lastEmail?dt('Email again'):dt('Email to accounting')}</span></button>
@@ -186,11 +187,11 @@ export default function ReimbursementForm({month,userId,ownTrip,action,onClose}:
     </div>
    </Sheet>
    {pages.map((p,i)=><Sheet key={i} fit={fit} column>
-    <div style={{display:'flex',justifyContent:'space-between',fontWeight:700,borderBottom:'2px solid #000',paddingBottom:4,marginBottom:8}}><span>{F.evidence}</span><span>{form.nameTh} · {shownMonth} · {i+1}/{pages.length}</span></div>
+    <div style={{display:'flex',justifyContent:'space-between',fontWeight:700,borderBottom:'2px solid #000',paddingBottom:4,marginBottom:8}}><span>{F.evidence}</span><span>{form.nameTh} · {sheetLabel} · {i+1}/{pages.length}</span></div>
     <div style={{flex:1,minHeight:0,display:'grid',gridTemplateColumns:'1fr 1fr',gridTemplateRows:'1fr 1fr',gap:8}}>{p.map(e=><EvidenceCard key={e.id} e={e} own={own}/>)}</div>
    </Sheet>)}
    {mapPages.map((p,i)=><Sheet key={'map'+i} fit={fit} column>
-    <div style={{display:'flex',justifyContent:'space-between',fontWeight:700,borderBottom:'2px solid #000',paddingBottom:4,marginBottom:8}}><span>{F.map}</span><span>{form.nameTh} · {shownMonth} · {i+1}/{mapPages.length}</span></div>
+    <div style={{display:'flex',justifyContent:'space-between',fontWeight:700,borderBottom:'2px solid #000',paddingBottom:4,marginBottom:8}}><span>{F.map}</span><span>{form.nameTh} · {sheetLabel} · {i+1}/{mapPages.length}</span></div>
     <div style={{flex:1,minHeight:0,display:'grid',gridTemplateRows:'1fr 1fr',gap:8}}>{p.map(r=><RouteCard key={r.id} r={r} own={own}/>)}</div>
    </Sheet>)}
   </fieldset>}

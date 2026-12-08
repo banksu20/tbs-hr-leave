@@ -27,7 +27,7 @@ export const findOffice=(query:string)=>call<{places:import('./travel').Place[]}
 export const loadTrips=(status:string)=>call<{trips:AdminTripRow[]}>({view:`trips&status=${encodeURIComponent(status)}`}).then(b=>b.trips);
 export const loadTrip=(id:number)=>call<{trip:AdminTrip}>({view:`trip&id=${id}`}).then(b=>b.trip);
 export const decideTrip=(id:number,decision:'approve'|'reject',note:string)=>call<{trip:AdminTrip}>({body:{action:'travel-decide',id,decision,note}}).then(b=>b.trip);
-export interface PayoutLine {id:number;date:string;status:string;clients:string[];km:number;kmAmount:number;receiptAmount:number;total:number;originalsWaiting:number}
+export interface PayoutLine {id:number;date:string;status:string;clients:string[];km:number;kmAmount:number;receiptAmount:number;total:number;originalsWaiting:number;formEmailedAt?:string|null}
 export interface PayoutPerson {userId:string;code:string;name:string;nickname:string|null;department:string|null;trips:number;flagged:number;km:number;kmAmount:number;receiptAmount:number;total:number;paid:number;ready:number;held:number;paperMissing:number;lines:PayoutLine[];formEmailedAt?:string|null}
 const numbers=(p:PayoutPerson):PayoutPerson=>({...p,km:Number(p.km),kmAmount:Number(p.kmAmount),receiptAmount:Number(p.receiptAmount),total:Number(p.total),paid:Number(p.paid),ready:Number(p.ready),held:Number(p.held),lines:p.lines.map(l=>({...l,km:Number(l.km),kmAmount:Number(l.kmAmount),receiptAmount:Number(l.receiptAmount),total:Number(l.total)}))});
 export const loadPayout=(month:string)=>call<{people:PayoutPerson[]}>({view:`payout&month=${encodeURIComponent(month)}`}).then(b=>b.people.map(numbers));
@@ -46,11 +46,15 @@ export interface FormRow {date:string|null;detail:string;amount:number|string|nu
 export interface ReimbursementForm {formDate:string|null;nameTh:string;nameEn:string;idNo:string;position:string;department:string;bank:string;account:string;approver:string;from:string|null;to:string|null;rows:FormRow[]}
 export interface Evidence {n:number;id:string;mime:string;kind:import('./travel').ReceiptKind;date:string;amount:number;merchant:string|null;tripId:number;needsOriginal:boolean;originalReceivedAt:string|null;separate?:boolean;proofs?:{id:string;mime:string}[];proofOf?:number}
 export interface FormRoute {id:number;date:string;mode:import('./travel').TravelMode;startFrom:'office'|'home';km:number;amount:number;stops:{id:number;seq:number;clientName:string;lat:number;lng:number}[];points:{kind:import('./travel').TripPoint['kind'];stopId:number|null;lat:number;lng:number}[]}
-export interface TravelFormData {month:string;userId:string;code:string;saved:{updatedAt:string;updatedBy:string}|null;form:ReimbursementForm;evidence:Evidence[];payeeMissing:boolean;routes?:FormRoute[];mailTo?:string|null;lastEmail?:{at:string;by:string}|null}
+export interface TravelFormData {tripId?:number;date?:string;month:string;userId:string;code:string;saved:{updatedAt:string;updatedBy:string}|null;form:ReimbursementForm;evidence:Evidence[];payeeMissing:boolean;routes?:FormRoute[];mailTo?:string|null;lastEmail?:{at:string;by:string}|null}
 export const formNumbers=(b:TravelFormData):TravelFormData=>({...b,form:{...b.form,rows:b.form.rows.map(r=>({...r,amount:r.amount==null?null:Number(r.amount)}))},evidence:b.evidence.flatMap(e=>[{...e,amount:Number(e.amount)},...(e.proofs??[]).map(p=>({...e,id:p.id,mime:p.mime,amount:Number(e.amount),proofs:[],proofOf:e.n}))])});
 export const loadTravelForm=(month:string,userId:string)=>call<TravelFormData>({view:`form&month=${encodeURIComponent(month)}&userId=${encodeURIComponent(userId)}`}).then(formNumbers);
 export const saveTravelForm=(month:string,userId:string,data:ReimbursementForm)=>call<TravelFormData>({body:{action:'travel-form-save',month,userId,data}}).then(formNumbers);
 export const emailTravelForm=(month:string,userId:string,pdf:string)=>call<{sentTo:string;lastEmail?:{at:string;by:string}|null}>({body:{action:'travel-form-email',month,userId,pdf}});
+export const loadTripForm=(tripId:number)=>call<TravelFormData>({view:`trip-form&id=${tripId}`}).then(formNumbers);
+export const saveTripForm=(tripId:number,data:ReimbursementForm)=>call<TravelFormData>({body:{action:'travel-trip-form-save',tripId,data}}).then(formNumbers);
+export const emailTripForm=(tripId:number,pdf:string)=>call<{sentTo:string;lastEmail?:{at:string;by:string}|null}>({body:{action:'travel-trip-form-email',tripId,pdf}});
+export const resetTripForm=(tripId:number)=>call<TravelFormData>({body:{action:'travel-trip-form-reset',tripId}}).then(formNumbers);
 export const resetTravelForm=(month:string,userId:string)=>call<TravelFormData>({body:{action:'travel-form-reset',month,userId}}).then(formNumbers);
 export type AdminVoiceItem=import('./voice').VoiceItem&{userId:string;name:string;department:string|null;topic:string|null;severity:1|2|3|null;repliedBy:string|null};
 export interface SurveyResponse {userId:string;name:string;department:string|null;aboutId:string|null;about:string|null;x:number;y:number;at:string;prev:import('./voice').Point|null}

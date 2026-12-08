@@ -1,6 +1,7 @@
 import {useCallback,useEffect,useMemo,useState} from 'react';
 import {Paperclip,ArrowLeft,Banknote,BellRing,Building2,Car,CheckCircle2,ChevronRight,Circle,ExternalLink,FileText,Flag,Home,Loader2,MapPin,Power,Receipt,Search,Rocket,ShieldCheck,SlidersHorizontal,Users,Wallet,XCircle} from 'lucide-react';
 import TravelPayout from './TravelPayout';
+import ReimbursementForm from './ReimbursementForm';
 import PageHero from './PageHero';
 import {useDashboardText} from '@/hooks/useDashboardText';
 import {useLanguage} from '@/hooks/useLanguage';
@@ -18,7 +19,7 @@ const clock=(v:string)=>new Date(v).toLocaleTimeString('en-GB',{hour:'2-digit',m
 
 function TripDetailView({id,onBack,onChanged,accounting}:{id:number;onBack:()=>void;onChanged:()=>void;accounting?:boolean}){
  const dt=useDashboardText();const {language}=useLanguage();const text:T=(en,th)=>language==='th'?th:en;
- const [trip,setTrip]=useState<AdminTrip|null>(null),[note,setNote]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const [trip,setTrip]=useState<AdminTrip|null>(null),[note,setNote]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[form,setForm]=useState(false);
  useEffect(()=>{loadTrip(id).then(setTrip).catch(e=>setError((e as Error).message));},[id]);
  const act=async(fn:()=>Promise<AdminTrip>)=>{setBusy(true);setError('');try{setTrip(await fn());onChanged();}catch(e){setError((e as Error).message);}finally{setBusy(false);}};
  const pointName=(pid:number)=>{const p=trip?.points.find(x=>x.id===pid);if(!p)return '';if(p.kind==='start_home')return dt('Home');if(p.kind!=='arrive')return dt('Office');return trip?.stops.find(s=>s.id===p.stopId)?.clientName??'';};
@@ -27,6 +28,7 @@ function TripDetailView({id,onBack,onChanged,accounting}:{id:number;onBack:()=>v
  const icon=(pid:number)=>{const k=trip?.points.find(x=>x.id===pid)?.kind;return k==='start_home'?<Home className="h-4 w-4"/>:k==='arrive'?<MapPin className="h-4 w-4"/>:<Building2 className="h-4 w-4"/>;};
  return <section className="space-y-4">
   <button type="button" onClick={onBack} className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white py-1.5 pr-3.5 pl-2.5 text-sm font-semibold text-slate-700 shadow-xs hover:bg-slate-50"><ArrowLeft className="h-4 w-4"/>{dt('All claims')}</button>
+  {form&&<ReimbursementForm month="" userId="" tripId={id} onClose={()=>setForm(false)}/>}
   {error&&<p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
   {!trip&&!error&&<p className="flex items-center gap-2 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin"/>{dt('Loading…')}</p>}
   {trip&&<div className="grid gap-4 lg:grid-cols-[1fr_320px]">
@@ -72,6 +74,7 @@ function TripDetailView({id,onBack,onChanged,accounting}:{id:number;onBack:()=>v
       <div className="flex justify-between"><dt className="text-slate-400">{dt('Receipts')}</dt><dd className="font-semibold">฿{money(trip.receiptAmount)}</dd></div>
      </dl>
     </div>
+    {['submitted','flagged','approved','paid'].includes(trip.status)&&<button type="button" onClick={()=>setForm(true)} className="flex w-full items-center justify-center gap-2 rounded-xl border border-sky-200 bg-sky-50 py-2.5 text-sm font-semibold text-sky-800 hover:bg-sky-100"><FileText className="h-4 w-4"/>{dt('Reimbursement form')}</button>}
     {trip.decidedBy&&<p className="flex items-start gap-2 rounded-2xl border border-indigo-100 bg-indigo-50 p-4 text-sm text-indigo-900"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0"/><span><span className="font-semibold">{dt('Checked by {0}',[trip.decidedBy])}</span>{trip.decisionNote&&<span className="block text-indigo-800/80">{trip.decisionNote}</span>}</span></p>}
     {trip.status==='flagged'&&<div className={card+' space-y-3'}><h3 className="font-bold text-slate-900">{dt('Your decision')}</h3>
      <textarea value={note} maxLength={500} rows={3} onChange={e=>setNote(e.target.value)} placeholder={dt('Note (optional)')} className={field+' mt-0'}/>
