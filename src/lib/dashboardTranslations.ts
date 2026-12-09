@@ -1,5 +1,8 @@
 // Dashboard copy only. Stored statuses, IDs and employee-entered text stay unchanged.
 export const dashboardThai: Record<string, string> = {
+ "Travel claims moved to the CRM": "การเบิกค่าเดินทางย้ายไปที่ CRM แล้ว",
+ "Check, approve and pay travel claims in the CRM under Accounting → Travel Claims.": "ตรวจ อนุมัติ และจ่ายค่าเดินทางได้ใน CRM ที่เมนู Accounting → Travel Claims",
+ "Open the CRM": "เปิด CRM",
  "Allowances — whole internship (days)": "สิทธิ์วันลา — ตลอดการฝึกงาน (วัน)",
  "Remaining excludes pending requests.": "วันคงเหลือหักคำขอรออนุมัติแล้ว",
  "Allowance": "สิทธิ์ทั้งหมด",
