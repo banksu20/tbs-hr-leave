@@ -1,6 +1,6 @@
 import {useCallback,useEffect,useMemo,useState} from 'react';
 import {useNavigate} from 'react-router-dom';
-import {AlertTriangle,ArrowLeft,CheckCircle2,ChevronRight,ClipboardList,HandHeart,Loader2,Megaphone,MessageCircleHeart,Search,Send,ShieldCheck,Users,X} from 'lucide-react';
+import {AlertTriangle,ArrowLeft,CheckCircle2,ChevronRight,ClipboardList,Grid2x2,HandHeart,Loader2,Megaphone,MessageCircleHeart,Search,Send,ShieldCheck,Users,X} from 'lucide-react';
 import {useLanguage} from '@/hooks/useLanguage';
 import Matrix from '@/components/Matrix';
 import SurveyForm from '@/components/SurveyForm';
@@ -68,9 +68,19 @@ export default function Voice(){
     <button type="button" disabled={!!busy||draft.trim().length<3} onClick={()=>void send()} className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl bg-linear-to-r/srgb from-violet-500 to-indigo-600 py-3.5 font-extrabold text-white shadow-lg shadow-indigo-200 transition active:scale-[0.98] disabled:opacity-50">{busy==='send'?<Loader2 className="h-5 w-5 animate-spin"/>:<Send className="h-5 w-5"/>}{text('Send to HR','ส่งให้ HR')}</button>
     {sent&&<p role="status" className="mt-3 flex items-center gap-2 rounded-2xl bg-emerald-50 p-3 text-sm font-semibold text-emerald-800"><CheckCircle2 className="h-4 w-4"/>{text('Sent. Thank you!','ส่งแล้ว ขอบคุณ!')}</p>}
    </div>}
+   {state?.access&&!!state.matrices?.length&&<div className={card}>
+    <h2 className="flex items-center gap-2 font-bold text-slate-900"><Grid2x2 className="h-4 w-4 text-indigo-600"/>{text('Where you are now','ตอนนี้คุณอยู่ตรงไหน')}</h2>
+    <div className="mt-3 space-y-5">{state.matrices.map(m=>{const now=m.path[m.path.length-1];const k=now?quadrant({x:now.h,y:now.v}):null;
+     return <div key={m.code}>
+      <p className="text-sm font-bold text-slate-800">{text(m.titleEn,m.titleTh)}</p>
+      <div className="mt-2"><Matrix x={text(m.hEn,m.hTh)} y={text(m.vEn,m.vTh)} size="h-44" dots={now?[{key:'now',x:now.h,y:now.v,tone:'now'}]:[]} trail={m.path.map(p=>({x:p.h,y:p.v}))} goal={m.goal?{x:m.goal.h,y:m.goal.v}:null}/></div>
+      {k&&<p className="mt-2 text-center text-xs font-bold text-slate-700">{text(`Box ${k} · ${m.boxes[k].en}`,`ช่อง ${k} · ${m.boxes[k].th}`)}</p>}
+      {m.goal&&<p className="mt-1 text-center text-[11px] text-indigo-700">{text('Target','เป้าหมาย')}: {text(m.boxes[quadrant({x:m.goal.h,y:m.goal.v})].en,m.boxes[quadrant({x:m.goal.h,y:m.goal.v})].th)}{m.goal.note?` · ${m.goal.note}`:''}</p>}
+     </div>;})}</div>
+   </div>}
    {state?.access&&state.colleagues&&<div className={card}>
     <h2 className="flex items-center gap-2 font-bold text-slate-900"><HandHeart className="h-4 w-4 text-rose-500"/>{text('Thank a colleague','ขอบคุณเพื่อนร่วมงาน')}</h2>
-    <p className="mt-0.5 text-[11px] text-slate-500">{text('Tell someone what they helped you with. They see your name and message.','บอกเพื่อนว่าเขาช่วยอะไรคุณ เขาจะเห็นชื่อและข้อความของคุณ')}</p>
+    <p className="mt-0.5 text-[11px] text-slate-500">{text('Say thanks. They see your name.','ขอบคุณเพื่อน เขาจะเห็นชื่อคุณ')}</p>
     {who?<div className="mt-3 flex items-center gap-2 rounded-2xl bg-rose-50 px-3 py-2"><span className="min-w-0 flex-1"><span className="block truncate text-sm font-bold text-rose-900">{who.name}</span>{who.department&&<span className="block text-[11px] text-rose-700/70">{who.department}</span>}</span><button type="button" aria-label={text('Change','เปลี่ยน')} onClick={()=>setWho(null)} className="rounded-full p-1 text-rose-700"><X className="h-4 w-4"/></button></div>
     :<div className="relative mt-3"><Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400"/><input value={find} onChange={e=>setFind(e.target.value)} placeholder={text('Search a name','ค้นหาชื่อ')} className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-3 pr-3 pl-9 text-base focus:border-rose-300 focus:bg-white focus:outline-hidden"/>
      {matches.length>0&&<ul className="absolute z-10 mt-1 w-full overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-lg">{matches.map(c=><li key={c.id}><button type="button" onClick={()=>{setWho(c);setFind('');}} className="block w-full px-4 py-2.5 text-left"><span className="block text-sm font-bold text-slate-800">{c.name}</span>{c.department&&<span className="block text-[11px] text-slate-500">{c.department}</span>}</button></li>)}</ul>}

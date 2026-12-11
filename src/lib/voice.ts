@@ -8,7 +8,8 @@ export type OpenSurvey=SurveyInfo&{roundId:number;openedAt:string;lead:string|nu
 export interface Colleague {id:string;name:string;department:string|null}
 export interface Thanks {received:{id:number;from:string;note:string;at:string}[];sent:{id:number;to:string;note:string;at:string}[];monthReceived:number}
 export interface MonthSummary {month:string;body:string;publishedAt:string}
-export interface VoiceState {access:boolean;feedback?:VoiceItem[];surveys?:OpenSurvey[];team?:(Point&{roundId:number;count:number})|null;colleagues?:Colleague[];thanks?:Thanks;summary?:MonthSummary|null}
+export interface MyMatrix {code:string;titleEn:string;titleTh:string;hEn:string;hTh:string;vEn:string;vTh:string;boxes:Record<'A'|'B'|'C'|'D',{en:string;th:string}>;path:{roundId:number;openedAt:string;h:number;v:number}[];goal:{h:number;v:number;note:string|null}|null}
+export interface VoiceState {access:boolean;feedback?:VoiceItem[];surveys?:OpenSurvey[];team?:(Point&{roundId:number;count:number})|null;colleagues?:Colleague[];thanks?:Thanks;summary?:MonthSummary|null;matrices?:MyMatrix[]}
 const point=<T extends Point>(p:T):T=>({...p,x:Number(p.x),y:Number(p.y)});
 const clean=(s:VoiceState):VoiceState=>({...s,surveys:s.surveys?.map(v=>({...v,mine:v.mine?point(v.mine):null})),team:s.team?point(s.team):null});
 async function call(body?:Record<string,unknown>):Promise<VoiceState>{
