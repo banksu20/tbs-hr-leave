@@ -3,9 +3,9 @@ INSERT INTO tbs_dashboard_accounts(username,password_hash,role,active) VALUES('c
 
 CREATE OR REPLACE FUNCTION tbs_crm_hr(payload jsonb) RETURNS jsonb LANGUAGE plpgsql AS $$
 DECLARE op text:=payload->>'operation'; b jsonb:=COALESCE(payload->'body','{}'::jsonb); who text:=left(btrim(COALESCE(payload->>'crmUser','')),80);
- writes text[]:=ARRAY['leave-create','leave-update','leave-delete','cancel-approve','cancel-reject','quota-save','employee-start-date','employee-retirement-archive','employee-retirement-restore','profile-save','rollover','employee-permanent-delete','delivery-retry','line-quota-save','intern-archive','intern-restore','intern-delete','intern-terms-save','intern-supervisor','intern-allowance','registration-activate'];
+ writes text[]:=ARRAY['leave-create','leave-update','leave-delete','cancel-approve','cancel-reject','quota-save','employee-start-date','employee-retirement-archive','employee-retirement-restore','profile-save','rollover','employee-permanent-delete','delivery-retry','line-quota-save','intern-archive','intern-restore','intern-delete','intern-terms-save','intern-supervisor','intern-allowance','registration-activate','attendance-settings-save','attendance-person-save','attendance-fix-decide'];
  a tbs_dashboard_accounts%ROWTYPE; h text; r jsonb; tag text; BEGIN
- IF op IS NULL OR NOT (op=ANY(writes) OR op IN ('data','history','cancel-list','employee-retirement-list','evidence-list','evidence-download','delivery-status','intern-terms-list','registration-list')) THEN
+ IF op IS NULL OR NOT (op=ANY(writes) OR op IN ('data','history','cancel-list','employee-retirement-list','evidence-list','evidence-download','delivery-status','intern-terms-list','registration-list','attendance-overview','attendance-photo')) THEN
   RETURN jsonb_build_object('ok',false,'statusCode',403,'error','Operation not permitted');
  END IF;
  IF jsonb_typeof(b)<>'object' THEN RETURN jsonb_build_object('ok',false,'statusCode',422,'error','Bad request.'); END IF;
@@ -55,6 +55,9 @@ DECLARE op text:=payload->>'operation'; b jsonb:=COALESCE(payload->'body','{}'::
  END IF;
  IF op=ANY(writes) THEN
   UPDATE tbs_change_history SET actor=tag WHERE actor=a.username OR actor LIKE a.username||' · %';
+  IF op='attendance-fix-decide' THEN UPDATE tbs_attendance_fixes SET decided_by=tag WHERE id=NULLIF(b->>'id','')::integer AND decided_by=a.username; END IF;
+  IF op='attendance-person-save' THEN UPDATE tbs_attendance_people SET updated_by=tag WHERE user_id=b->>'userId' AND updated_by=a.username; END IF;
+  IF op='attendance-settings-save' THEN UPDATE tbs_attendance_settings SET updated_by=tag WHERE singleton AND updated_by=a.username; END IF;
   IF COALESCE((r->>'ok')::boolean,false) AND NOT (op='rollover' AND b->>'action'='preview') THEN
    INSERT INTO tbs_dashboard_account_audit(actor_id,action,target) VALUES(a.id,'crm-'||op||COALESCE('-'||NULLIF(b->>'action',''),''),
     left(concat_ws(' · ',NULLIF(b->>'id',''),NULLIF(b->>'requestId',''),NULLIF(b->>'userId',''),NULLIF(b->>'year',''),NULLIF(b->>'sourceYear',''),NULLIF(b->>'confirmation',''),who),300));
