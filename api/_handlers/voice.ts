@@ -4,6 +4,7 @@ const score=z.array(z.number().int().min(1).max(5)).length(3);
 const schema=z.discriminatedUnion('action',[
  z.object({action:z.literal('send'),body:z.string().trim().min(3).max(2000)}),
  z.object({action:z.literal('seen')}),
+ z.object({action:z.literal('thank'),toUserId:z.string().min(1).max(64),note:z.string().trim().min(3).max(300)}),
  z.object({action:z.literal('answer'),roundId:z.number().int().positive(),x:score,y:score}),
 ]);
 type Out={ok?:boolean;statusCode?:number;error?:string};

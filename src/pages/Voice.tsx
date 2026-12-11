@@ -1,10 +1,10 @@
 import {useCallback,useEffect,useMemo,useState} from 'react';
 import {useNavigate} from 'react-router-dom';
-import {AlertTriangle,ArrowLeft,CheckCircle2,ChevronRight,ClipboardList,Loader2,MessageCircleHeart,Send,ShieldCheck,Users,X} from 'lucide-react';
+import {AlertTriangle,ArrowLeft,CheckCircle2,ChevronRight,ClipboardList,HandHeart,Loader2,Megaphone,MessageCircleHeart,Search,Send,ShieldCheck,Users,X} from 'lucide-react';
 import {useLanguage} from '@/hooks/useLanguage';
 import Matrix from '@/components/Matrix';
 import SurveyForm from '@/components/SurveyForm';
-import {answerSurvey,loadVoice,markRepliesSeen,quadrant,sendFeedback,type OpenSurvey,type VoiceState,type VoiceStatus} from '@/lib/voice';
+import {answerSurvey,loadVoice,markRepliesSeen,quadrant,sendFeedback,thankColleague,type Colleague,type OpenSurvey,type VoiceState,type VoiceStatus} from '@/lib/voice';
 
 const shell='rounded-3xl bg-white shadow-md shadow-slate-200/60',card=shell+' p-5';
 
@@ -12,10 +12,13 @@ export default function Voice(){
  const navigate=useNavigate();
  const {language}=useLanguage();const th=language==='th';
  const text=useCallback((en:string,thai:string)=>th?thai:en,[th]);
- const [state,setState]=useState<VoiceState|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(''),[draft,setDraft]=useState(''),[sent,setSent]=useState(false),[open,setOpen]=useState<OpenSurvey|null>(null),[answers,setAnswers]=useState<Record<string,number>>({}),[fresh,setFresh]=useState<Set<number>>(new Set()),[result,setResult]=useState<OpenSurvey|null>(null);
+ const [state,setState]=useState<VoiceState|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(''),[draft,setDraft]=useState(''),[sent,setSent]=useState(false),[open,setOpen]=useState<OpenSurvey|null>(null),[answers,setAnswers]=useState<Record<string,number>>({}),[fresh,setFresh]=useState<Set<number>>(new Set()),[result,setResult]=useState<OpenSurvey|null>(null),[who,setWho]=useState<Colleague|null>(null),[find,setFind]=useState(''),[thanks,setThanks]=useState(''),[thanked,setThanked]=useState(''),[more,setMore]=useState(false);
  useEffect(()=>{loadVoice().then(s=>{setState(s);const unseen=(s.feedback??[]).filter(f=>f.reply&&!f.seen).map(f=>f.id);if(unseen.length){setFresh(new Set(unseen));void markRepliesSeen().catch(()=>undefined);}}).catch(e=>setError((e as Error).message));},[]);
  const run=async(key:string,fn:()=>Promise<VoiceState>)=>{setBusy(key);setError('');try{const s=await fn();setState(s);return s;}catch(e){setError((e as Error).message);return null;}finally{setBusy('');}};
  const send=async()=>{if(await run('send',()=>sendFeedback(draft.trim()))){setDraft('');setSent(true);setTimeout(()=>setSent(false),4000);}};
+ const thank=async()=>{if(!who)return;const name=who.name;if(await run('thank',()=>thankColleague(who.id,thanks.trim()))){setThanks('');setWho(null);setFind('');setThanked(name);setTimeout(()=>setThanked(''),4000);}};
+ const matches=useMemo(()=>{const q=find.trim().toLowerCase();return q?(state?.colleagues??[]).filter(c=>`${c.name} ${c.department??''}`.toLowerCase().includes(q)).slice(0,6):[];},[find,state]);
+ const monthName=(m:string)=>new Date(m+'-01T00:00:00+07:00').toLocaleDateString(th?'th-TH':'en-GB',{month:'long',year:'numeric',timeZone:'Asia/Bangkok'});
  const start=(s:OpenSurvey)=>{setAnswers({});setResult(null);setOpen(s);};
  const submit=async()=>{if(!open)return;const pick=(axis:'x'|'y')=>[1,2,3].map(n=>answers[`${axis}${n}`]);const s=await run('answer',()=>answerSurvey(open.roundId,pick('x'),pick('y')));if(s){setResult(s.surveys?.find(v=>v.code===open.code)??null);}};
  const todo=useMemo(()=>(state?.surveys??[]).filter(s=>!s.mine).length,[state]);
@@ -39,6 +42,11 @@ export default function Voice(){
     <p className="mt-3 text-lg font-bold text-slate-900">{text('Not open yet','ยังไม่เปิดใช้งาน')}</p>
     <p className="mt-1 text-sm text-slate-500">{text('HR will let you know when it starts.','HR จะแจ้งเมื่อเริ่มใช้งาน')}</p>
    </div>}
+ {state?.access&&state.summary&&<div className={card}>
+    <h2 className="flex items-center gap-2 font-bold text-slate-900"><Megaphone className="h-4 w-4 text-indigo-600"/>{text('From HR','จาก HR')} · {monthName(state.summary.month)}</h2>
+    <p className={`mt-2 whitespace-pre-line text-sm leading-relaxed text-slate-700 ${more?'':'line-clamp-6'}`}>{state.summary.body}</p>
+    {state.summary.body.length>320&&<button type="button" onClick={()=>setMore(!more)} className="mt-1 text-xs font-bold text-indigo-700">{more?text('Show less','ย่อ'):text('Read more','อ่านต่อ')}</button>}
+   </div>}
    {state?.access&&!!state.surveys?.length&&<div className={shell}>
     <div className="flex items-center justify-between px-5 pt-5 pb-2"><h2 className="flex items-center gap-2 font-bold text-slate-900"><ClipboardList className="h-4 w-4 text-indigo-600"/>{text('Surveys','แบบสอบถาม')}</h2>{todo>0&&<span className="rounded-full bg-indigo-600 px-2.5 py-0.5 text-[11px] font-bold text-white">{text(`${todo} to do`,`เหลือ ${todo}`)}</span>}</div>
     <ul className="divide-y divide-slate-100 pb-1">{state.surveys.map(s=><li key={s.code}><button type="button" onClick={()=>s.mine&&s.about==='self'?setResult(s):start(s)} className="flex w-full items-center gap-3 px-5 py-3 text-left">
@@ -59,6 +67,21 @@ export default function Voice(){
     <p className="mt-1.5 flex items-center gap-1.5 text-[11px] text-slate-500"><ShieldCheck className="h-3.5 w-3.5 shrink-0 text-indigo-600"/>{text('Sent with your name. Only HR, admin and the CEO can see it.','ส่งพร้อมชื่อของคุณ เฉพาะ HR แอดมิน และ CEO เท่านั้นที่เห็น')}</p>
     <button type="button" disabled={!!busy||draft.trim().length<3} onClick={()=>void send()} className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl bg-linear-to-r/srgb from-violet-500 to-indigo-600 py-3.5 font-extrabold text-white shadow-lg shadow-indigo-200 transition active:scale-[0.98] disabled:opacity-50">{busy==='send'?<Loader2 className="h-5 w-5 animate-spin"/>:<Send className="h-5 w-5"/>}{text('Send to HR','ส่งให้ HR')}</button>
     {sent&&<p role="status" className="mt-3 flex items-center gap-2 rounded-2xl bg-emerald-50 p-3 text-sm font-semibold text-emerald-800"><CheckCircle2 className="h-4 w-4"/>{text('Sent. Thank you!','ส่งแล้ว ขอบคุณ!')}</p>}
+   </div>}
+   {state?.access&&state.colleagues&&<div className={card}>
+    <h2 className="flex items-center gap-2 font-bold text-slate-900"><HandHeart className="h-4 w-4 text-rose-500"/>{text('Thank a colleague','ขอบคุณเพื่อนร่วมงาน')}</h2>
+    <p className="mt-0.5 text-[11px] text-slate-500">{text('Tell someone what they helped you with. They see your name and message.','บอกเพื่อนว่าเขาช่วยอะไรคุณ เขาจะเห็นชื่อและข้อความของคุณ')}</p>
+    {who?<div className="mt-3 flex items-center gap-2 rounded-2xl bg-rose-50 px-3 py-2"><span className="min-w-0 flex-1"><span className="block truncate text-sm font-bold text-rose-900">{who.name}</span>{who.department&&<span className="block text-[11px] text-rose-700/70">{who.department}</span>}</span><button type="button" aria-label={text('Change','เปลี่ยน')} onClick={()=>setWho(null)} className="rounded-full p-1 text-rose-700"><X className="h-4 w-4"/></button></div>
+    :<div className="relative mt-3"><Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400"/><input value={find} onChange={e=>setFind(e.target.value)} placeholder={text('Search a name','ค้นหาชื่อ')} className="w-full rounded-2xl border border-slate-200 bg-slate-50 py-3 pr-3 pl-9 text-base focus:border-rose-300 focus:bg-white focus:outline-hidden"/>
+     {matches.length>0&&<ul className="absolute z-10 mt-1 w-full overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-lg">{matches.map(c=><li key={c.id}><button type="button" onClick={()=>{setWho(c);setFind('');}} className="block w-full px-4 py-2.5 text-left"><span className="block text-sm font-bold text-slate-800">{c.name}</span>{c.department&&<span className="block text-[11px] text-slate-500">{c.department}</span>}</button></li>)}</ul>}
+    </div>}
+    <textarea rows={2} maxLength={300} value={thanks} onChange={e=>setThanks(e.target.value)} placeholder={text('What did they help with?','เขาช่วยอะไรคุณ')} className="mt-2 w-full rounded-2xl border border-slate-200 bg-slate-50 p-3 text-base focus:border-rose-300 focus:bg-white focus:outline-hidden"/>
+    <button type="button" disabled={!!busy||!who||thanks.trim().length<3} onClick={()=>void thank()} className="mt-2 flex w-full items-center justify-center gap-2 rounded-2xl bg-linear-to-r/srgb from-rose-500 to-pink-500 py-3.5 font-extrabold text-white shadow-lg shadow-rose-200 transition active:scale-[0.98] disabled:opacity-50">{busy==='thank'?<Loader2 className="h-5 w-5 animate-spin"/>:<HandHeart className="h-5 w-5"/>}{text('Send thank-you','ส่งคำขอบคุณ')}</button>
+    {thanked&&<p role="status" className="mt-3 flex items-center gap-2 rounded-2xl bg-emerald-50 p-3 text-sm font-semibold text-emerald-800"><CheckCircle2 className="h-4 w-4"/>{text(`Sent to ${thanked}`,`ส่งถึง ${thanked} แล้ว`)}</p>}
+   </div>}
+   {state?.access&&!!state.thanks?.received.length&&<div className={shell}>
+    <div className="flex items-center justify-between px-5 pt-5 pb-2"><h2 className="flex items-center gap-2 font-bold text-slate-900"><HandHeart className="h-4 w-4 text-rose-500"/>{text('Thank-yous for you','คำขอบคุณถึงคุณ')}</h2>{state.thanks.monthReceived>0&&<span className="rounded-full bg-rose-500 px-2.5 py-0.5 text-[11px] font-bold text-white">{text(`${state.thanks.monthReceived} this month`,`เดือนนี้ ${state.thanks.monthReceived}`)}</span>}</div>
+    <ul className="divide-y divide-slate-100 pb-1">{state.thanks.received.map(k=><li key={k.id} className="px-5 py-3"><p className="text-sm text-slate-800">{k.note}</p><p className="mt-0.5 text-[11px] text-slate-400">{k.from} · {when(k.at)}</p></li>)}</ul>
    </div>}
    {state?.access&&!!state.feedback?.length&&<div className={shell}>
     <h2 className="px-5 pt-5 pb-2 font-bold text-slate-900">{text('My feedback','ความเห็นของฉัน')}</h2>
