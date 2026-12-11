@@ -3,9 +3,9 @@ INSERT INTO tbs_dashboard_accounts(username,password_hash,role,active) VALUES('c
 
 CREATE OR REPLACE FUNCTION tbs_crm_hr(payload jsonb) RETURNS jsonb LANGUAGE plpgsql AS $$
 DECLARE op text:=payload->>'operation'; b jsonb:=COALESCE(payload->'body','{}'::jsonb); who text:=left(btrim(COALESCE(payload->>'crmUser','')),80);
- writes text[]:=ARRAY['leave-create','leave-update','leave-delete','cancel-approve','cancel-reject','quota-save','employee-start-date','employee-retirement-archive','employee-retirement-restore','profile-save','rollover','employee-permanent-delete','delivery-retry','line-quota-save'];
+ writes text[]:=ARRAY['leave-create','leave-update','leave-delete','cancel-approve','cancel-reject','quota-save','employee-start-date','employee-retirement-archive','employee-retirement-restore','profile-save','rollover','employee-permanent-delete','delivery-retry','line-quota-save','intern-archive','intern-restore','intern-delete','intern-terms-save','intern-supervisor','intern-allowance','registration-activate'];
  a tbs_dashboard_accounts%ROWTYPE; h text; r jsonb; tag text; BEGIN
- IF op IS NULL OR NOT (op=ANY(writes) OR op IN ('data','history','cancel-list','employee-retirement-list','evidence-list','evidence-download','delivery-status')) THEN
+ IF op IS NULL OR NOT (op=ANY(writes) OR op IN ('data','history','cancel-list','employee-retirement-list','evidence-list','evidence-download','delivery-status','intern-terms-list','registration-list')) THEN
   RETURN jsonb_build_object('ok',false,'statusCode',403,'error','Operation not permitted');
  END IF;
  IF jsonb_typeof(b)<>'object' THEN RETURN jsonb_build_object('ok',false,'statusCode',422,'error','Bad request.'); END IF;
@@ -22,6 +22,15 @@ DECLARE op text:=payload->>'operation'; b jsonb:=COALESCE(payload->'body','{}'::
   h:=encode(sha256(convert_to(gen_random_uuid()::text||clock_timestamp()::text,'UTF8')),'hex');
   INSERT INTO tbs_dashboard_sessions(token_hash,account_id,version,expires_at) VALUES(h,a.id,a.version,now()+interval '1 minute');
   r:=tbs_evidence(jsonb_build_object('sessionHash',h,'action',CASE op WHEN 'evidence-list' THEN 'list' ELSE 'download' END,'requestId',b->>'requestId','id',b->>'id'));
+  DELETE FROM tbs_dashboard_sessions WHERE token_hash=h;
+ ELSIF op IN ('intern-terms-list','intern-terms-save','intern-supervisor','intern-allowance','registration-list','registration-activate') THEN
+  h:=encode(sha256(convert_to(gen_random_uuid()::text||clock_timestamp()::text,'UTF8')),'hex');
+  INSERT INTO tbs_dashboard_sessions(token_hash,account_id,version,expires_at) VALUES(h,a.id,a.version,now()+interval '1 minute');
+  IF op LIKE 'registration-%' THEN
+   r:=tbs_registration((b-'sessionHash'-'accountId'-'pictureUrl')||jsonb_build_object('sessionHash',h,'action',CASE op WHEN 'registration-list' THEN 'list' ELSE 'activate' END));
+  ELSE
+   r:=tbs_policy_admin((b-'sessionHash')||jsonb_build_object('sessionHash',h,'action',CASE op WHEN 'intern-terms-list' THEN 'list' WHEN 'intern-terms-save' THEN 'save' WHEN 'intern-supervisor' THEN 'supervisor' ELSE 'allowance' END));
+  END IF;
   DELETE FROM tbs_dashboard_sessions WHERE token_hash=h;
  ELSIF op='profile-save' AND b ? 'empNo' AND EXISTS(SELECT 1 FROM tbs_employees x WHERE x.tbs_id=(b->>'empNo')::int AND x.user_id<>b->>'userId' AND x.employment_type='employee') THEN
   r:=jsonb_build_object('ok',false,'statusCode',409,'error','That employee code is already used.');
