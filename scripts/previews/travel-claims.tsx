@@ -4,7 +4,6 @@ import {MemoryRouter} from 'react-router-dom';
 import liff from '@line/liff';
 import TravelClaims from '../../src/pages/TravelClaims';
 import TravelReview from '../../src/pages/TravelReview';
-import TravelAdmin from '../../src/components/ceo/TravelAdmin';
 import ReimbursementForm from '../../src/components/ceo/ReimbursementForm';
 import {LanguageProvider,useLanguage} from '../../src/hooks/useLanguage';
 import '../../src/index.css';
@@ -124,7 +123,7 @@ new MutationObserver(()=>document.querySelectorAll<HTMLImageElement>('img[src^="
 export function Preview(){
  const {toggleLanguage,language}=useLanguage();
  const [tab,setTab]=useState(new URLSearchParams(location.search).get('tab')||'employee');
- return <><div className="flex flex-wrap items-center justify-between gap-2 bg-amber-100 p-3 text-sm"><span>Local demo · no live changes</span><span className="flex gap-3">{['employee','accounting','dashboard','accounting login'].map(t=><button key={t} onClick={()=>setTab(t)} className={tab===t?'font-bold underline':''}>{t}</button>)}<button onClick={toggleLanguage} className="underline">{language==='en'?'ภาษาไทย':'English'}</button></span></div>
-  {tab==='form'?<ReimbursementForm month={today.slice(0,7)} userId="me" onClose={()=>setTab('dashboard')}/>:tab==='employee'?<div className="mx-auto max-w-md"><MemoryRouter initialEntries={['/travel'+(['fix','form'].map(k=>[k,new URLSearchParams(location.search).get(k)]).filter(x=>x[1]).map(x=>'?'+x.join('=')).join(''))]}><TravelClaims/></MemoryRouter></div>:tab==='accounting'?<TravelReview/>:<div className="min-h-screen bg-slate-100"><div className="mx-auto max-w-4xl p-6"><TravelAdmin key={tab} accounting={tab==='accounting login'}/></div></div>}</>;
+ return <><div className="flex flex-wrap items-center justify-between gap-2 bg-amber-100 p-3 text-sm"><span>Local demo · no live changes</span><span className="flex gap-3">{['employee','accounting'].map(t=><button key={t} onClick={()=>setTab(t)} className={tab===t?'font-bold underline':''}>{t}</button>)}<button onClick={toggleLanguage} className="underline">{language==='en'?'ภาษาไทย':'English'}</button></span></div>
+  {tab==='form'?<ReimbursementForm month={today.slice(0,7)} userId="me" onClose={()=>setTab('dashboard')}/>:tab==='employee'?<div className="mx-auto max-w-md"><MemoryRouter initialEntries={['/travel'+(['fix','form'].map(k=>[k,new URLSearchParams(location.search).get(k)]).filter(x=>x[1]).map(x=>'?'+x.join('=')).join(''))]}><TravelClaims/></MemoryRouter></div>:<TravelReview/>}</>;
 }
 createRoot(document.getElementById('root')!).render(<LanguageProvider><Preview/></LanguageProvider>);

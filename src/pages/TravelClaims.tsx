@@ -188,6 +188,15 @@ function Shot({id,mime,className}:{id:string;mime:string;className:string}){
  return url?<a href={url} target="_blank" rel="noreferrer" className={className}><img src={url} alt="" className="h-full w-full object-cover"/></a>:<span className={`grid place-items-center bg-slate-100 ${className}`}><Receipt className="h-6 w-6 text-slate-300"/></span>;
 }
 
+function GrabTip({text}:{text:T}){
+ const [big,setBig]=useState(false);
+ return <div className="mb-3 flex items-center gap-3 rounded-2xl bg-emerald-50 p-3 ring-1 ring-emerald-200">
+  <button type="button" onClick={()=>setBig(true)} aria-label={text('See example','ดูตัวอย่าง')} className="shrink-0"><img src="/grab-slip-example.png" alt="" className="h-20 w-11 rounded-lg object-cover object-top shadow-sm ring-1 ring-emerald-200"/></button>
+  <span className="min-w-0"><span className="block text-sm font-extrabold text-emerald-900">{text('Grab: send this screen','Grab: ส่งหน้านี้')}</span><span className="block text-xs text-emerald-800">{text('Grab app → Activity → tap the trip → screenshot.','แอป Grab → กิจกรรม → แตะทริป → แคปหน้าจอ')}</span><button type="button" onClick={()=>setBig(true)} className="mt-1 text-xs font-bold text-emerald-700 underline">{text('See example','ดูตัวอย่าง')}</button></span>
+  {big&&createPortal(<div role="dialog" aria-modal="true" aria-label={text('Example','ตัวอย่าง')} onClick={()=>setBig(false)} className="fixed inset-0 z-50 grid place-items-center bg-black/70 p-6"><img src="/grab-slip-example.png" alt={text('Grab trip screen example','ตัวอย่างหน้าทริป Grab')} className="max-h-[85dvh] w-auto rounded-2xl bg-white shadow-2xl"/></div>,document.body)}
+ </div>;
+}
+
 function ReceiptTile({trip,receipt,text,run}:{trip:TripDetail;receipt:TripReceipt;text:T;run:Run}){
  const url=useReceiptImage(receipt.id);
  const [open,setOpen]=useState(false);
@@ -310,6 +319,7 @@ function OpenTrip({trip,text,run,onForm}:{trip:TripDetail;text:T;run:Run;onForm:
     <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-amber-500 text-white shadow-sm"><Receipt className="h-5 w-5"/></span>
     <span className="min-w-0"><span className="block text-sm font-extrabold text-amber-900">{text('Keep every paper receipt','ห้ามทิ้งใบเสร็จตัวจริง')}</span><span className="block text-xs text-amber-800">{text('Photo here, paper receipt to accounting within 7 days.','ถ่ายรูปที่นี่ ส่งใบจริงให้บัญชีใน 7 วัน')}</span></span>
    </div>
+   {trip.mode==='grab'&&<GrabTip text={text}/>}
    <div className="grid grid-cols-3 gap-2">
     {trip.receipts.map(r=><ReceiptTile key={r.id} trip={trip} receipt={r} text={text} run={run}/>)}
     <AddReceipt trip={trip} text={text} run={run}/>
