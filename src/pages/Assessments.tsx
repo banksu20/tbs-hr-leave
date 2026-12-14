@@ -51,7 +51,7 @@ export default function Assessments(){
     <ul className="mt-3 space-y-2 text-sm text-slate-700">
      <li>• {text('We save your answers to 60 short questions and your top 5 VIA strengths.','เราเก็บคำตอบ 60 ข้อ และจุดแข็ง VIA 5 อันดับแรกของคุณ')}</li>
      <li>• {text('Used to plan your growth and work. Never for pay or grades.','ใช้วางแผนการเติบโตและงานของคุณ ไม่ใช้ตัดสินเงินเดือนหรือเกรด')}</li>
-     <li>• {text('Only you and HR see it.','เห็นเฉพาะคุณและ HR')}</li>
+     <li>• {text('Only you, HR and admin see it.','เห็นเฉพาะคุณ HR และแอดมิน')}</li>
      <li>• {text('Deleted when you leave, or any time you ask.','ลบเมื่อคุณลาออก หรือเมื่อคุณขอ')}</li>
     </ul>
     <button type="button" disabled={!!busy} onClick={()=>void run('consent',giveConsent)} className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-linear-to-r/srgb from-orange-500 to-rose-500 py-3.5 font-extrabold text-white shadow-lg shadow-orange-200 disabled:opacity-50">{busy==='consent'?<Loader2 className="h-5 w-5 animate-spin"/>:<CheckCircle2 className="h-5 w-5"/>}{text('I agree','ยินยอม')}</button>
