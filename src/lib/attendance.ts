@@ -23,3 +23,22 @@ export const bkkTime=(iso:string)=>clock(iso);
 export const dayLabel=(date:string,th:boolean)=>new Date(date+'T00:00:00+07:00').toLocaleDateString(th?'th-TH':'en-GB',{weekday:'short',day:'numeric',month:'short',timeZone:'Asia/Bangkok'});
 export const mapLink=(lat:number|null|undefined,lng:number|null|undefined)=>lat!=null&&lng!=null?`https://www.google.com/maps?q=${lat},${lng}`:null;
 export const weekdays=(days:number[],th:boolean)=>days.map(d=>new Date(Date.UTC(2024,0,d)).toLocaleDateString(th?'th-TH':'en-GB',{weekday:'short',timeZone:'UTC'})).join(', ');
+export async function prepareSelfie(file:File):Promise<string>{
+ if(!file.type.startsWith('image/'))throw new AttendanceError('Please take a photo.',422);
+ const bitmap=await createImageBitmap(file).catch(()=>{throw new AttendanceError('This photo could not be opened. Try again.',422);});
+ try{
+  for(const side of [1600,1200,800]){
+   const scale=Math.min(1,side/Math.max(bitmap.width,bitmap.height));
+   const canvas=document.createElement('canvas');canvas.width=Math.round(bitmap.width*scale);canvas.height=Math.round(bitmap.height*scale);
+   const ctx=canvas.getContext('2d');if(!ctx)continue;
+   ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
+   for(const q of [0.85,0.7]){
+    const blob=await new Promise<Blob|null>(r=>canvas.toBlob(r,'image/jpeg',q));
+    if(!blob)continue;
+    const b64=await new Promise<string>((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]??'');r.onerror=()=>no(r.error);r.readAsDataURL(blob);});
+    if(b64.startsWith('/9j/')&&b64.length<=2500000)return b64;
+   }
+  }
+ }finally{bitmap.close?.();}
+ throw new AttendanceError('This photo could not be used. Try again.',422);
+}

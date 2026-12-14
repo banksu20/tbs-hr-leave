@@ -2,8 +2,8 @@ import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from 'reac
 import {useNavigate} from 'react-router-dom';
 import {AlertTriangle,ArrowLeft,Building2,Camera,Check,CheckCircle2,Clock3,Home,Loader2,LogIn,LogOut,MapPin,PencilLine,Plus,ShieldCheck,X} from 'lucide-react';
 import {useLanguage} from '@/hooks/useLanguage';
-import {attendanceAction,AttendanceError,clock,dayLabel,hours,loadAttendance,weekdays,type AttendanceState,type Fix,type Shift} from '@/lib/attendance';
-import {currentPosition,prepareFile,type Fix as Spot} from '@/lib/travel';
+import {attendanceAction,AttendanceError,prepareSelfie,clock,dayLabel,hours,loadAttendance,weekdays,type AttendanceState,type Fix,type Shift} from '@/lib/attendance';
+import {currentPosition,type Fix as Spot} from '@/lib/travel';
 
 type Draft={shiftId?:number;date:string;in:string;out:string;reason:string};
 type Stage='photo'|'location'|'saving';
@@ -58,9 +58,9 @@ export default function Attendance(){
   if(!file)return;
   void run(action,async()=>{
    try{
-    setStage('photo');const p=await prepareFile(file);if(p.preview)URL.revokeObjectURL(p.preview);
+    setStage('photo');const photo=await prepareSelfie(file);
     setStage('location');const f=await locate();
-    setStage('saving');const s=await attendanceAction(action,{lat:f.lat,lng:f.lng,accuracy:f.accuracy,photo:p.content});
+    setStage('saving');const s=await attendanceAction(action,{lat:f.lat,lng:f.lng,accuracy:f.accuracy,photo});
     setDone(action);return s;
    }finally{if(camera.current)camera.current.value='';}
   });
