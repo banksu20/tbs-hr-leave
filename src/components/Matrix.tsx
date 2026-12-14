@@ -1,7 +1,7 @@
 import type {Point} from '@/lib/voice';
 
 export interface MatrixDot extends Point {key:string;label?:string;tone?:'now'|'team'|'other';prev?:Point|null}
-const pos=(v:number)=>((Math.min(5,Math.max(1,v))-1)/4)*100;
+const pos=(v:number)=>6+((Math.min(5,Math.max(1,v))-1)/4)*88;
 const tones={now:'bg-slate-900 ring-white',team:'bg-sky-500 ring-white',other:'bg-violet-500/80 ring-white'};
 
 export default function Matrix({x,y,dots,size='h-56',onPick,picked,trail,goal}:{x:string;y:string;dots:MatrixDot[];size?:string;onPick?:(key:string)=>void;picked?:string|null;trail?:Point[];goal?:Point|null}){

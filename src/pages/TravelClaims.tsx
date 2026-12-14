@@ -117,7 +117,7 @@ function StartForm({state,text,run}:{state:TravelState;text:T;run:Run}){
   <div><label className={label} htmlFor="travel-time">{text('Appointment time','เวลานัด')}</label>
    <div className="relative"><Clock className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-slate-400"/><input id="travel-time" type="time" value={appointment} onChange={e=>setAppointment(e.target.value)} className={input+' pl-10'}/></div></div>
   {homeOk&&<div><span className={label}>{text('Leaving from','ออกเดินทางจาก')}</span><Segmented<'office'|'home'> value={from} onChange={setFrom} options={[['office',text('Office','ออฟฟิศ'),<Building2 key="o" className="h-4 w-4"/>],['home',text('Home','บ้าน'),<Home key="h" className="h-4 w-4"/>]]}/>
-   {from==='home'&&<p className="mt-2 rounded-xl bg-sky-50 px-3 py-2 text-xs text-sky-900">{text('From home: paid up to the office-to-client distance.','เริ่มจากบ้าน: จ่ายไม่เกินระยะออฟฟิศถึงลูกค้า')}</p>}</div>}
+   {from==='home'&&<p className="mt-2 rounded-xl bg-sky-50 px-3 py-2 text-xs text-sky-900">{text('From home: we save where you are. Paid up to the office-to-client distance.','เริ่มจากบ้าน: ระบบบันทึกตำแหน่งตอนนี้ จ่ายไม่เกินระยะออฟฟิศถึงลูกค้า')}</p>}</div>}
   <div className="space-y-2"><button type="button" disabled={!ready} onClick={()=>void start()} className={primary}><Navigation className="h-5 w-5"/>{text('Start trip','เริ่มเดินทาง')}</button>
    {missing&&<p className="text-center text-xs text-slate-400">{missing}</p>}</div>
  </section>;
@@ -257,7 +257,7 @@ function OpenTrip({trip,text,run,onForm}:{trip:TripDetail;text:T;run:Run;onForm:
   {trip.reopened&&<section className="rounded-3xl border border-amber-200 bg-amber-50 p-4 shadow-md shadow-slate-200/60">
    <p className="flex items-center gap-2 text-sm font-bold text-amber-900"><AlertTriangle className="h-4 w-4"/>{text('You are fixing this claim','คุณกำลังแก้ไขรายการนี้')}</p>
    <p className="mt-1 text-sm leading-relaxed text-amber-900/80">{text('Fix it, then tap Finish and claim today.','แก้ไขแล้วกด จบทริปและเบิก ภายในวันนี้')}</p>
-   <p className="mt-2 text-xs text-amber-900/80">{text('Wrong client or vehicle? Tell accounting.','ลูกค้าหรือพาหนะผิด? แจ้งบัญชี')}</p>
+   <p className="mt-2 text-xs text-amber-900/80">{text('Wrong client or vehicle? Finish anyway and tell accounting.','ลูกค้าหรือพาหนะผิด? ส่งตามเดิมแล้วแจ้งบัญชี')}</p>
   </section>}
   <section className="overflow-hidden rounded-3xl bg-slate-900 text-white shadow-lg shadow-slate-900/20">
    <div className="p-5">
@@ -332,12 +332,12 @@ function Guide({state,text,onClose}:{state:TravelState|null;text:T;onClose:()=>v
  const steps:[React.ReactNode,string,string][]=[
   [<Navigation key="s" className="h-4 w-4"/>,text('Start the trip','เริ่มทริป'),text(`Pick the client and how you travel, then Start trip. From home: before ${cutoff}.`,`เลือกลูกค้าและวิธีเดินทาง แล้วกด เริ่มทริป เริ่มจากบ้านได้ก่อน ${cutoff} น.`)],
   [<MapPin key="a" className="h-4 w-4"/>,text('Check in at the client',"เช็กอินที่ลูกค้า"),text("When you get there, tap I've arrived. You must be within 1 km of the client.",'เมื่อถึงแล้วกด ถึงแล้ว ต้องอยู่ห่างลูกค้าไม่เกิน 1 กม.')],
-  [<Receipt key="r" className="h-4 w-4"/>,text('Add receipts','เพิ่มใบเสร็จ'),text('Snap tolls, parking, Grab or taxi. Check the amount.','ถ่ายใบทางด่วน จอดรถ Grab แท็กซี่ แล้วเช็กยอด')],
+  [<Receipt key="r" className="h-4 w-4"/>,text('Add receipts','เพิ่มใบเสร็จ'),text('Photo or pick from Photos: tolls, parking, Grab, taxi. Check the amount.','ถ่ายหรือเลือกรูป: ทางด่วน จอดรถ Grab แท็กซี่ แล้วเช็กยอด')],
   [<Building2 key="b" className="h-4 w-4"/>,text('Come back','กลับออฟฟิศ'),text(`Back at the office (within ${radius} m), or go to another client.`,`กลับถึงออฟฟิศ (ไม่เกิน ${radius} ม.) หรือไปลูกค้าอีกที่`)],
-  [<CheckCircle2 key="c" className="h-4 w-4"/>,text('Finish and claim','จบทริปและส่งเบิก'),text('Finish and claim. Paper receipts within 7 days.','จบและส่งเบิก ส่งใบจริงใน 7 วัน')],
+  [<CheckCircle2 key="c" className="h-4 w-4"/>,text('Finish and claim','จบทริปและเบิก'),text('Finish and claim. Paper receipts within 7 days.','จบทริปและเบิก ส่งใบจริงใน 7 วัน')],
  ];
  const bike=state?.settings.motorcycleRate?money(Number(state.settings.motorcycleRate)):'';
- const rules=[text(`Own car: ฿${rate} per km by road.${bike?` Motorcycle: ฿${bike} per km.`:''} Grab, taxi, tolls and parking: by receipt.`,`รถส่วนตัว: กม.ละ ${rate} บาท ตามระยะทางถนน${bike?` มอเตอร์ไซค์: กม.ละ ${bike} บาท`:''} Grab แท็กซี่ ทางด่วน และที่จอดรถ: เบิกตามใบเสร็จ`),text('No GPS? Check in without it and say why.','ไม่มี GPS? เช็กอินได้ แค่บอกเหตุผล'),text('Made a mistake? Edit it under Recent claims.','ส่งผิด? แก้ได้ในรายการเบิกล่าสุด'),text('Unusual trips are checked first.','ทริปผิดปกติจะถูกตรวจก่อน'),text('A trip left open closes by itself at midnight.','ทริปที่ไม่ได้ปิด ระบบจะปิดเองตอนเที่ยงคืน'),text('We’ll tell you in LINE when it’s done.','แจ้งผลทาง LINE')];
+ const rules=[text(`Own car: ฿${rate} per km by road.${bike?` Motorcycle: ฿${bike} per km.`:''} Grab, taxi, tolls and parking: by receipt.`,`รถส่วนตัว: กม.ละ ${rate} บาท ตามระยะทางถนน${bike?` มอเตอร์ไซค์: กม.ละ ${bike} บาท`:''} Grab แท็กซี่ ทางด่วน และที่จอดรถ: เบิกตามใบเสร็จ`),text('No GPS? Check in without it and say why.','ไม่มี GPS? เช็กอินได้ แค่บอกเหตุผล'),text('Made a mistake? Edit it under Recent claims.','ส่งผิด? แก้ได้ในรายการเบิกล่าสุด'),text('Unusual trips are checked before payment.','ทริปผิดปกติจะถูกตรวจก่อนจ่าย'),text('A trip left open closes by itself at midnight.','ทริปที่ไม่ได้ปิด ระบบจะปิดเองตอนเที่ยงคืน'),text('We’ll tell you in LINE when it’s done.','แจ้งผลทาง LINE')];
  return <div role="dialog" aria-modal="true" aria-label={text('How travel claims work','วิธีเบิกค่าเดินทาง')} className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 backdrop-blur-[2px] sm:items-center" onClick={onClose}>
   <div className="max-h-[88dvh] w-full max-w-lg overflow-y-auto rounded-t-[2rem] bg-white p-5 pb-8 shadow-2xl sm:rounded-[2rem]" onClick={e=>e.stopPropagation()}>
    <div className="mb-4 flex items-start justify-between gap-3"><div><p className="text-xs font-semibold text-sky-700">{text('Travel claims','เบิกค่าเดินทาง')}</p><h2 className="text-xl font-extrabold text-slate-900">{text('How it works','วิธีใช้')}</h2></div><button type="button" onClick={onClose} aria-label={text('Close','ปิด')} className="grid h-9 w-9 place-items-center rounded-full bg-slate-100 text-slate-600"><X className="h-4 w-4"/></button></div>

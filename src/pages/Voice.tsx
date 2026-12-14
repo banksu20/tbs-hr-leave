@@ -12,9 +12,10 @@ export default function Voice(){
  const navigate=useNavigate();
  const {language}=useLanguage();const th=language==='th';
  const text=useCallback((en:string,thai:string)=>th?thai:en,[th]);
- const [state,setState]=useState<VoiceState|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(''),[draft,setDraft]=useState(''),[sent,setSent]=useState(false),[open,setOpen]=useState<OpenSurvey|null>(null),[answers,setAnswers]=useState<Record<string,number>>({}),[fresh,setFresh]=useState<Set<number>>(new Set()),[result,setResult]=useState<OpenSurvey|null>(null),[who,setWho]=useState<Colleague|null>(null),[find,setFind]=useState(''),[thanks,setThanks]=useState(''),[thanked,setThanked]=useState(''),[more,setMore]=useState(false);
+ const [state,setState]=useState<VoiceState|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(''),[draft,setDraft]=useState(''),[sent,setSent]=useState(false),[open,setOpen]=useState<OpenSurvey|null>(null),[answers,setAnswers]=useState<Record<string,number>>({}),[fresh,setFresh]=useState<Set<number>>(new Set()),[result,setResult]=useState<OpenSurvey|null>(null),[who,setWho]=useState<Colleague|null>(null),[find,setFind]=useState(''),[thanks,setThanks]=useState(''),[thanked,setThanked]=useState(''),[more,setMore]=useState(false),[failed,setFailed]=useState('');
  useEffect(()=>{loadVoice().then(s=>{setState(s);const unseen=(s.feedback??[]).filter(f=>f.reply&&!f.seen).map(f=>f.id);if(unseen.length){setFresh(new Set(unseen));void markRepliesSeen().catch(()=>undefined);}}).catch(e=>setError((e as Error).message));},[]);
- const run=async(key:string,fn:()=>Promise<VoiceState>)=>{setBusy(key);setError('');try{const s=await fn();setState(s);return s;}catch(e){setError((e as Error).message);return null;}finally{setBusy('');}};
+ const run=async(key:string,fn:()=>Promise<VoiceState>)=>{setBusy(key);setError('');setFailed('');try{const s=await fn();setState(s);return s;}catch(e){setError((e as Error).message);setFailed(key);return null;}finally{setBusy('');}};
+ const errAt=(key:string)=>failed===key&&error?<p role="alert" className="mt-3 flex items-start gap-2 rounded-2xl bg-rose-50 p-3 text-sm font-medium text-rose-800"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0"/><span>{error}</span></p>:null;
  const send=async()=>{if(await run('send',()=>sendFeedback(draft.trim()))){setDraft('');setSent(true);setTimeout(()=>setSent(false),4000);}};
  const thank=async()=>{if(!who)return;const name=who.name;if(await run('thank',()=>thankColleague(who.id,thanks.trim()))){setThanks('');setWho(null);setFind('');setThanked(name);setTimeout(()=>setThanked(''),4000);}};
  const matches=useMemo(()=>{const q=find.trim().toLowerCase();return q?(state?.colleagues??[]).filter(c=>`${c.name} ${c.department??''}`.toLowerCase().includes(q)).slice(0,6):[];},[find,state]);
@@ -36,7 +37,7 @@ export default function Voice(){
   </header>
   <section className="relative -mt-12 space-y-4 px-4 md:mx-auto md:max-w-2xl">
    {state===null&&!error&&<div className={card+' flex items-center gap-3 text-slate-500'}><Loader2 className="h-5 w-5 animate-spin text-indigo-600"/>{text('Loading…','กำลังโหลด…')}</div>}
-   {error&&<p role="alert" className="flex items-start gap-2 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm font-medium text-rose-800 shadow-md shadow-slate-200/60"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0"/><span>{error}</span></p>}
+   {error&&!failed&&<p role="alert" className="flex items-start gap-2 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm font-medium text-rose-800 shadow-md shadow-slate-200/60"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0"/><span>{error}</span></p>}
    {state&&!state.access&&<div className={card+' text-center'}>
     <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-slate-100 text-slate-400"><MessageCircleHeart className="h-7 w-7"/></span>
     <p className="mt-3 text-lg font-bold text-slate-900">{text('Not open yet','ยังไม่เปิดใช้งาน')}</p>
@@ -59,13 +60,14 @@ export default function Voice(){
    {state?.access&&state.team&&<div className={card}>
     <h2 className="flex items-center gap-2 font-bold text-slate-900"><Users className="h-4 w-4 text-sky-600"/>{text('How your team sees you','ทีมมองคุณอย่างไร')}</h2>
     <p className="mt-0.5 text-[11px] text-slate-500">{text(`Average of ${state.team.count} answers`,`ค่าเฉลี่ยจาก ${state.team.count} คน`)}</p>
-    <div className="mt-3"><Matrix x={text('Trust','ความไว้ใจ')} y={text('Coaching','การโค้ช')} dots={[{key:'team',x:state.team.x,y:state.team.y,tone:'team'}]} size="h-44"/></div>
+    <div className="mt-3"><Matrix x={text('Coaching','การโค้ช')} y={text('Trust','ความไว้ใจ')} dots={[{key:'team',x:state.team.y,y:state.team.x,tone:'team'}]} size="h-44"/></div>
    </div>}
    {state?.access&&<div className={card}>
     <h2 className="font-bold text-slate-900">{text('Send feedback','ส่งความเห็น')}</h2>
     <textarea rows={4} maxLength={2000} value={draft} onChange={e=>setDraft(e.target.value)} placeholder={text('An idea, a problem, or how you feel…','ไอเดีย ปัญหา หรือความรู้สึก…')} className="mt-3 w-full rounded-2xl border border-slate-200 bg-slate-50 p-3 text-base focus:border-indigo-400 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-indigo-200"/>
     <p className="mt-1.5 flex items-center gap-1.5 text-[11px] text-slate-500"><ShieldCheck className="h-3.5 w-3.5 shrink-0 text-indigo-600"/>{text('Sent with your name. Only HR, admin and the CEO can see it.','ส่งพร้อมชื่อของคุณ เฉพาะ HR แอดมิน และ CEO เท่านั้นที่เห็น')}</p>
     <button type="button" disabled={!!busy||draft.trim().length<3} onClick={()=>void send()} className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl bg-linear-to-r/srgb from-violet-500 to-indigo-600 py-3.5 font-extrabold text-white shadow-lg shadow-indigo-200 transition active:scale-[0.98] disabled:opacity-50">{busy==='send'?<Loader2 className="h-5 w-5 animate-spin"/>:<Send className="h-5 w-5"/>}{text('Send to HR','ส่งให้ HR')}</button>
+    {errAt('send')}
     {sent&&<p role="status" className="mt-3 flex items-center gap-2 rounded-2xl bg-emerald-50 p-3 text-sm font-semibold text-emerald-800"><CheckCircle2 className="h-4 w-4"/>{text('Sent. Thank you!','ส่งแล้ว ขอบคุณ!')}</p>}
    </div>}
    {state?.access&&!!state.matrices?.length&&<div className={card}>
@@ -87,6 +89,7 @@ export default function Voice(){
     </div>}
     <textarea rows={2} maxLength={300} value={thanks} onChange={e=>setThanks(e.target.value)} placeholder={text('What did they help with?','เขาช่วยอะไรคุณ')} className="mt-2 w-full rounded-2xl border border-slate-200 bg-slate-50 p-3 text-base focus:border-rose-300 focus:bg-white focus:outline-hidden"/>
     <button type="button" disabled={!!busy||!who||thanks.trim().length<3} onClick={()=>void thank()} className="mt-2 flex w-full items-center justify-center gap-2 rounded-2xl bg-linear-to-r/srgb from-rose-500 to-pink-500 py-3.5 font-extrabold text-white shadow-lg shadow-rose-200 transition active:scale-[0.98] disabled:opacity-50">{busy==='thank'?<Loader2 className="h-5 w-5 animate-spin"/>:<HandHeart className="h-5 w-5"/>}{text('Send thank-you','ส่งคำขอบคุณ')}</button>
+    {errAt('thank')}
     {thanked&&<p role="status" className="mt-3 flex items-center gap-2 rounded-2xl bg-emerald-50 p-3 text-sm font-semibold text-emerald-800"><CheckCircle2 className="h-4 w-4"/>{text(`Sent to ${thanked}`,`ส่งถึง ${thanked} แล้ว`)}</p>}
    </div>}
    {state?.access&&!!state.thanks?.received.length&&<div className={shell}>
@@ -104,16 +107,16 @@ export default function Voice(){
   </section>
   {(open||result)&&<div className="fixed inset-0 z-40 flex items-end justify-center bg-slate-900/40 backdrop-blur-[2px] sm:items-center" onClick={()=>{setOpen(null);setResult(null);}}>
    <div role="dialog" aria-modal="true" aria-label={text((open??result)!.titleEn,(open??result)!.titleTh)} onClick={e=>e.stopPropagation()} className={`max-h-[92dvh] w-full overflow-y-auto rounded-t-3xl bg-white shadow-2xl sm:max-w-md sm:rounded-3xl ${open&&!result?'':'p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]'}`}>
-    {open&&!result?<SurveyForm survey={open} th={th} answers={answers} onAnswer={(k,v)=>setAnswers(a=>({...a,[k]:v}))} onSubmit={()=>void submit()} onClose={()=>setOpen(null)} busy={busy==='answer'}/>:result&&<>
+    {open&&!result?<><SurveyForm survey={open} th={th} answers={answers} onAnswer={(k,v)=>setAnswers(a=>({...a,[k]:v}))} onSubmit={()=>void submit()} onClose={()=>setOpen(null)} busy={busy==='answer'}/>{errAt('answer')&&<div className="px-5 pb-5">{errAt('answer')}</div>}</>:result&&<>
     <span className="mx-auto mb-3 block h-1.5 w-10 rounded-full bg-slate-200 sm:hidden"/>
     <div className="flex items-center justify-between"><p className="text-lg font-extrabold text-slate-900">{text((open??result)!.titleEn,(open??result)!.titleTh)}</p><button type="button" aria-label={text('Close','ปิด')} onClick={()=>{setOpen(null);setResult(null);}} className="rounded-full bg-slate-100 p-1.5 text-slate-500"><X className="h-4 w-4"/></button></div>
      {result.about==='self'&&result.mine?<>
       <p className="mt-1 text-sm text-slate-500">{text('Your answers. This is not a grade.','คำตอบของคุณ ไม่ใช่เกรด')}</p>
       <div className="mt-4"><Matrix x={axis(result,'x')} y={axis(result,'y')} dots={[{key:'me',x:result.mine.x,y:result.mine.y,tone:'now'}]}/></div>
-      <p className="mt-3 text-center text-sm font-bold text-slate-700">{text(`Box ${quadrant(result.mine)}`,`ช่อง ${quadrant(result.mine)}`)} · {axis(result,'x')} {result.mine.x.toFixed(1)} · {axis(result,'y')} {result.mine.y.toFixed(1)}</p>
+      <p className="mt-3 text-center text-sm font-bold text-slate-700">{axis(result,'x')} {result.mine.x.toFixed(1)} · {axis(result,'y')} {result.mine.y.toFixed(1)}</p>
       <p className="mt-1 text-center text-[11px] text-slate-500">{text('HR will talk it through with you in your 1:1.','HR จะคุยผลนี้กับคุณในการคุย 1:1')}</p>
      </>:<p className="mt-4 flex items-center gap-2 rounded-2xl bg-emerald-50 p-4 text-sm font-semibold text-emerald-800"><CheckCircle2 className="h-5 w-5"/>{text('Thank you. Your lead only sees the team average.','ขอบคุณ หัวหน้าเห็นเฉพาะค่าเฉลี่ยของทีม')}</p>}
-     {open&&<button type="button" onClick={()=>setOpen(null)} className="mt-4 w-full rounded-2xl bg-slate-100 py-3 text-sm font-bold text-slate-700">{text('Close','ปิด')}</button>}
+     {open&&<button type="button" onClick={()=>{setOpen(null);setResult(null);}} className="mt-4 w-full rounded-2xl bg-slate-100 py-3 text-sm font-bold text-slate-700">{text('Close','ปิด')}</button>}
      {!open&&result.about==='self'&&<button type="button" onClick={()=>start(result)} className="mt-4 w-full rounded-2xl bg-slate-100 py-3 text-sm font-bold text-slate-700">{text('Answer again','ตอบใหม่')}</button>}
     </>}
    </div>

@@ -138,7 +138,7 @@ export default function Attendance(){
      <span className={`grid h-8 w-8 place-items-center rounded-full ${active?'bg-emerald-500 text-white':passed?'bg-emerald-100':'bg-slate-100'}`}>{active?<Loader2 className="h-4 w-4 animate-spin"/>:passed?<Check className="h-4 w-4"/>:icon}</span>
      <span className="text-[11px] font-bold">{i+1}. {label}</span>
     </li>;})}</ol>}
-    <p className="mt-3 flex items-start justify-center gap-1.5 text-center text-[11px] leading-snug text-slate-500"><ShieldCheck className="mt-px h-3.5 w-3.5 shrink-0 text-emerald-600"/>{text('Only HR and management see your photo and location.','รูปและตำแหน่งเห็นเฉพาะ HR และผู้บริหาร')}</p>
+    <p className="mt-3 flex items-start justify-center gap-1.5 text-center text-[11px] leading-snug text-slate-500"><ShieldCheck className="mt-px h-3.5 w-3.5 shrink-0 text-emerald-600"/>{text('Only HR, admin and the CEO see your photo and location.','รูปและตำแหน่งเห็นเฉพาะ HR แอดมิน และ CEO')}</p>
    </div>}
    {state?.eligible&&<div className={card}>
     <div className="flex items-baseline justify-between"><h2 className="font-bold text-slate-900">{text('This week','สัปดาห์นี้')}</h2></div>
@@ -192,6 +192,7 @@ export default function Attendance(){
     <label className="mt-3 block text-sm font-semibold text-slate-700">{text('Why does it need fixing?','เหตุผลที่ต้องแก้ไข')}<textarea rows={2} maxLength={500} value={draft.reason} onChange={e=>setDraft({...draft,reason:e.target.value})} placeholder={text('e.g. Forgot to clock out','เช่น ลืมกดลงเวลาออก')} className={field}/></label>
     <div className="mt-2 flex flex-wrap gap-1.5">{[text('Forgot to clock out','ลืมกดลงเวลาออก'),text('Phone battery died','แบตโทรศัพท์หมด'),text('No internet','ไม่มีอินเทอร์เน็ต')].map(r=><button key={r} type="button" onClick={()=>setDraft({...draft,reason:r})} className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">{r}</button>)}</div>
     <button type="button" disabled={!!busy||draft.reason.trim().length<3||!draft.in||!draft.out||!draft.date} onClick={()=>void sendFix()} className="mt-5 w-full rounded-2xl bg-linear-to-r/srgb from-emerald-500 to-teal-600 py-3.5 font-extrabold text-white shadow-lg shadow-emerald-200 disabled:opacity-50">{busy==='fix'?text('Sending…','กำลังส่ง…'):text('Send to HR','ส่งให้ HR')}</button>
+    {error&&<p role="alert" className="mt-3 flex items-start gap-2 rounded-2xl bg-rose-50 p-3 text-sm font-medium text-rose-800"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0"/><span>{error}</span></p>}
    </div>
   </div>}
  </main>;
