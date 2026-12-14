@@ -71,7 +71,7 @@ export async function prepareFile(file:File):Promise<{mime:string;content:string
  }finally{bitmap.close?.();}
  throw new TravelError('This photo is too large.',422);
 }
-export const money=(n:number|string)=>Number(n).toLocaleString('en-US',{minimumFractionDigits:0,maximumFractionDigits:2});
+export const money=(n:number|string)=>Number(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 export type T=(en:string,th:string)=>string;
 export function statusLabel(s:TripStatus,text:T){
  return ({open:text('In progress','กำลังเดินทาง'),submitted:text('Sent to accounting','ส่งบัญชีแล้ว'),flagged:text('Waiting for review','รอตรวจสอบ'),approved:text('Approved','อนุมัติแล้ว'),rejected:text('Rejected','ไม่อนุมัติ'),paid:text('Paid','จ่ายแล้ว'),cancelled:text('Cancelled','ยกเลิก')} as const)[s];

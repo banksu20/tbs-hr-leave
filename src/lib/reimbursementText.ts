@@ -21,5 +21,5 @@ export const enDate=(d:string|null)=>d?new Date(d+'T00:00:00+07:00').toLocaleDat
 export const dmy=(d:string|null)=>d?d.split('-').reverse().join('/'):'';
 export const num=(v:FormRow['amount'])=>{const n=typeof v==='number'?v:parseFloat(String(v??''));return Number.isFinite(n)?n:0;};
 export const fmt=(n:number)=>n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
-export const routeTitle=(r:import('@/lib/hrAdmin').FormRoute)=>`${F.map} · ${dmy(r.date)} · ${F.modes[r.mode]??r.mode} · ${r.km.toLocaleString('en-US',{maximumFractionDigits:1})} km · ฿${fmt(r.amount)}`;
+export const routeTitle=(r:import('@/lib/hrAdmin').FormRoute)=>`${F.map} · ${dmy(r.date)} · ${F.modes[r.mode]??r.mode} · ${r.km.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})} km · ฿${fmt(r.amount)}`;
 export const routeLegend=(r:import('@/lib/hrAdmin').FormRoute)=>[`S = ${F.start[r.startFrom]??r.startFrom}`,...r.stops.map(s=>`${s.seq} = ${s.clientName}`),...(r.points.some(p=>p.kind==='return_office')?[`E = ${F.back}`]:[])].join('   ·   ');
