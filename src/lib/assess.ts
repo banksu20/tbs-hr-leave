@@ -7,7 +7,7 @@ export interface AssessState {
  bigfive?:{scores:Record<Domain,number>;takenAt:string}|null;
  via?:{top5:string[];savedAt:string}|null;
  strengths?:Strength[];
- items?:{n:number;th:string}[]|null;
+ items?:{n:number;th:string;en?:string|null}[]|null;
 }
 const clean=(s:AssessState):AssessState=>s.bigfive?{...s,bigfive:{...s.bigfive,scores:Object.fromEntries(Object.entries(s.bigfive.scores).map(([k,v])=>[k,Number(v)])) as Record<Domain,number>}}:s;
 async function call(body?:Record<string,unknown>):Promise<AssessState>{
@@ -36,3 +36,25 @@ export const SCALE:{v:number;en:string;th:string}[]=[
  {v:4,en:'Mostly',th:'ค่อนข้างตรง'},
  {v:5,en:'Exactly',th:'ตรงที่สุด'},
 ];
+export const TYPES:Record<string,{en:string;th:string}>={
+ INTJ:{en:'Strategic planner',th:'นักวางแผนเชิงกลยุทธ์'},
+ INTP:{en:'Curious thinker',th:'นักคิดช่างสงสัย'},
+ ENTJ:{en:'Decisive leader',th:'ผู้นำที่เด็ดขาด'},
+ ENTP:{en:'Idea challenger',th:'นักท้าทายไอเดีย'},
+ INFJ:{en:'Quiet guide',th:'ผู้ชี้ทางที่เงียบขรึม'},
+ INFP:{en:'Values-driven idealist',th:'นักอุดมคติที่ยึดคุณค่า'},
+ ENFJ:{en:'People builder',th:'ผู้สร้างคน'},
+ ENFP:{en:'Energetic explorer',th:'นักสำรวจที่มีพลัง'},
+ ISTJ:{en:'Reliable organiser',th:'นักจัดระบบที่ไว้ใจได้'},
+ ISFJ:{en:'Caring supporter',th:'ผู้ดูแลที่ใส่ใจ'},
+ ESTJ:{en:'Practical manager',th:'ผู้จัดการที่ลงมือจริง'},
+ ESFJ:{en:'Team host',th:'ผู้ดูแลทีม'},
+ ISTP:{en:'Hands-on fixer',th:'นักแก้ปัญหาลงมือทำ'},
+ ISFP:{en:'Gentle creator',th:'นักสร้างสรรค์ที่อ่อนโยน'},
+ ESTP:{en:'Quick doer',th:'นักลงมือที่ว่องไว'},
+ ESFP:{en:'Lively performer',th:'คนสร้างสีสัน'},
+};
+export const typeOf=(s:Record<Domain,number>)=>{
+ const code=(s.E>=3?'E':'I')+(s.O>=3?'N':'S')+(s.A>=3?'F':'T')+(s.C>=3?'J':'P');
+ return {code,id:s.S>=3?'A':'T',...TYPES[code]};
+};

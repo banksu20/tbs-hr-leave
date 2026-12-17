@@ -4,10 +4,13 @@ import liff from '@line/liff';
 import Assessments from '../../src/pages/Assessments';
 import {LanguageProvider,useLanguage} from '../../src/hooks/useLanguage';
 import sql from '../../n8n/sql/127_assessments.sql?raw';
+import en from '../../n8n/sql/133_bigfive_english.sql?raw';
 import '../../src/index.css';
 (liff as unknown as {getAccessToken:()=>string}).getAccessToken=()=>'preview';
 const step=new URLSearchParams(location.search).get('step')||'consent';
 const items=[...sql.matchAll(/\((\d+),'[A-Z]\d+','[SECOA]',-?1,'([^']+)'\)/g)].map(m=>({n:Number(m[1]),th:m[2]})).sort((a,b)=>a.n-b.n);
+const enMap=new Map([...en.matchAll(/\((\d+),'((?:[^']|'')+)'\)/g)].map(m=>[Number(m[1]),m[2].replace(/''/g,"'")]));
+for(const i of items)(i as {en?:string}).en=enMap.get(i.n);
 const strengths=[...sql.matchAll(/\('([a-z_]+)',\d+,'([^']+)','([^']+)'\)/g)].map(m=>({key:m[1],en:m[2],th:m[3]}));
 const now=new Date().toISOString();
 let s:Record<string,unknown>={ok:true,access:step!=='closed',consent:step==='consent'||step==='closed'?null:{givenAt:now},strengths,

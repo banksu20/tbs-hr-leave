@@ -2,7 +2,7 @@ import {useCallback,useEffect,useMemo,useState} from 'react';
 import {useNavigate} from 'react-router-dom';
 import {AlertTriangle,ArrowLeft,CheckCircle2,ExternalLink,Loader2,ShieldCheck,Sparkles,Trash2} from 'lucide-react';
 import {useLanguage} from '@/hooks/useLanguage';
-import {DOMAINS,SCALE,giveConsent,loadAssess,saveVia,sendBigFive,withdrawConsent,type AssessState} from '@/lib/assess';
+import {DOMAINS,SCALE,typeOf,giveConsent,loadAssess,saveVia,sendBigFive,withdrawConsent,type AssessState} from '@/lib/assess';
 
 const shell='rounded-3xl bg-white shadow-md shadow-slate-200/60',card=shell+' p-5';
 const DRAFT='tbs-bigfive-draft',PAGE=10;
@@ -60,9 +60,9 @@ export default function Assessments(){
    {state?.access&&state.consent&&testing&&!!items.length&&<div className={card}>
     <div className="flex items-center justify-between"><h2 className="font-bold text-slate-900">{text('How much is this like you?','ข้อความนี้ตรงกับคุณแค่ไหน')}</h2><span className="text-xs font-bold text-slate-500">{done}/{items.length}</span></div>
     <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-orange-500" style={{width:`${(done/items.length)*100}%`}}/></div>
-    {!th&&<p className="mt-2 text-[11px] text-slate-500">Questions are in Thai.</p>}
+    {!th&&pageItems.some(i=>!i.en)&&<p className="mt-2 text-[11px] text-slate-500">Some questions are in Thai.</p>}
     <ol className="mt-4 space-y-4">{pageItems.map(i=><li key={i.n}>
-     <p className="text-[15px] font-semibold text-slate-800">{i.th}</p>
+     <p className="text-[15px] font-semibold text-slate-800">{i.en?text(`I ${i.en.charAt(0).toLowerCase()}${i.en.slice(1)}`,i.th):i.th}</p>
      <div className="mt-2 grid grid-cols-5 gap-1.5">{SCALE.map(s=><button key={s.v} type="button" aria-pressed={answers[i.n]===s.v} onClick={()=>setAnswers(a=>({...a,[i.n]:s.v}))} className={`rounded-xl px-1 py-2 text-center ${answers[i.n]===s.v?'bg-orange-500 text-white':'bg-slate-100 text-slate-600'}`}><span className="block text-base font-extrabold">{s.v}</span><span className="block text-[10px] leading-tight">{text(s.en,s.th)}</span></button>)}</div>
     </li>)}</ol>
     {alert&&<div className="mt-4">{alert}</div>}
@@ -76,6 +76,10 @@ export default function Assessments(){
    {state?.access&&state.consent&&!testing&&<>
     <div className={card}>
      <h2 className="font-bold text-slate-900">{text('Personality (Big Five)','บุคลิกภาพ (Big Five)')}</h2>
+     {state.bigfive&&(()=>{const t=typeOf(state.bigfive.scores);return <div className="mt-3 flex items-center gap-3 rounded-2xl bg-orange-50 p-3">
+      <span className="rounded-xl bg-orange-500 px-2.5 py-1.5 font-mono text-lg font-black tracking-wider text-white">{t.code}-{t.id}</span>
+      <span><span className="block text-sm font-bold text-slate-900">{text(t.en,t.th)}</span><span className="block text-[11px] text-slate-500">{text('Your type, from your answers','ประเภทของคุณ จากคำตอบ')}</span></span>
+     </div>;})()}
      {state.bigfive?<ul className="mt-3 space-y-3">{DOMAINS.map(d=>{const v=state.bigfive!.scores[d.key];return <li key={d.key}>
       <div className="flex justify-between text-sm"><span className="font-semibold text-slate-700">{text(d.en,d.th)}</span><span className="font-bold text-slate-900">{v.toFixed(1)}</span></div>
       <div className="mt-1 h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-orange-500" style={{width:`${((v-1)/4)*100}%`}}/></div>
