@@ -8,7 +8,13 @@ export interface AssessState {
  via?:{top5:string[];savedAt:string}|null;
  strengths?:Strength[];
  items?:{n:number;th:string;en?:string|null}[]|null;
+ locked?:boolean;
+ oejts?:{type:string;scores:Record<Letter,number>;takenAt:string}|null;
+ oejtsItems?:OejtsItem[]|null;
+ oejtsLocked?:boolean;
 }
+export type Letter='IE'|'SN'|'FT'|'JP';
+export interface OejtsItem {n:number;leftEn:string;rightEn:string;leftTh:string;rightTh:string}
 const clean=(s:AssessState):AssessState=>s.bigfive?{...s,bigfive:{...s.bigfive,scores:Object.fromEntries(Object.entries(s.bigfive.scores).map(([k,v])=>[k,Number(v)])) as Record<Domain,number>}}:s;
 async function call(body?:Record<string,unknown>):Promise<AssessState>{
  const t=liff.getAccessToken();if(!t)throw new Error('Please open this page in LINE.');
@@ -21,6 +27,10 @@ export const loadAssess=()=>call();
 export const giveConsent=()=>call({action:'consent'});
 export const withdrawConsent=()=>call({action:'withdraw'});
 export const sendBigFive=(answers:Record<string,number>)=>call({action:'bigfive',answers});
+export const sendOejts=(answers:Record<string,number>)=>call({action:'oejts',answers});
+export const VIA_URL='https://www.viacharacter.org/';
+const inLine=()=>{try{return liff.isInClient();}catch{return false;}};
+export const openVia=()=>{if(inLine())liff.openWindow({url:VIA_URL,external:true});else window.open(VIA_URL,'_blank','noopener');};
 export const saveVia=(top5:string[])=>call({action:'via',top5});
 export const DOMAINS:{key:Domain;en:string;th:string}[]=[
  {key:'E',en:'Extraversion',th:'การแสดงออก'},
@@ -54,7 +64,9 @@ export const TYPES:Record<string,{en:string;th:string}>={
  ESTP:{en:'Quick doer',th:'นักลงมือที่ว่องไว'},
  ESFP:{en:'Lively performer',th:'คนสร้างสีสัน'},
 };
-export const typeOf=(s:Record<Domain,number>)=>{
- const code=(s.E>=3?'E':'I')+(s.O>=3?'N':'S')+(s.A>=3?'F':'T')+(s.C>=3?'J':'P');
- return {code,id:s.S>=3?'A':'T',...TYPES[code]};
-};
+export const LETTERS:{key:Letter;lo:string;hi:string;en:[string,string];th:[string,string]}[]=[
+ {key:'IE',lo:'I',hi:'E',en:['Introvert','Extravert'],th:['เก็บตัว','เปิดตัว']},
+ {key:'SN',lo:'S',hi:'N',en:['Sensing','Intuition'],th:['ข้อเท็จจริง','สัญชาตญาณ']},
+ {key:'FT',lo:'F',hi:'T',en:['Feeling','Thinking'],th:['ความรู้สึก','เหตุผล']},
+ {key:'JP',lo:'J',hi:'P',en:['Judging','Perceiving'],th:['มีแบบแผน','ยืดหยุ่น']},
+];

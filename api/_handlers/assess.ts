@@ -4,6 +4,7 @@ const schema=z.discriminatedUnion('action',[
  z.object({action:z.literal('consent')}),
  z.object({action:z.literal('withdraw')}),
  z.object({action:z.literal('bigfive'),answers:z.record(z.string().regex(/^\d{1,2}$/),z.number().int().min(1).max(5))}),
+ z.object({action:z.literal('oejts'),answers:z.record(z.string().regex(/^\d{1,2}$/),z.number().int().min(1).max(5))}),
  z.object({action:z.literal('via'),top5:z.array(z.string().regex(/^[a-z_]{2,30}$/)).length(5)}),
 ]);
 type Out={ok?:boolean;statusCode?:number;error?:string};
