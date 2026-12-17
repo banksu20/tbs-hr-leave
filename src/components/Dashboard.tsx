@@ -17,7 +17,7 @@ import tbsLogo from "@/image/TBS-Logo.png";
 import { useLanguage } from "@/hooks/useLanguage";
 import TeamCalendar from "./TeamCalendar";
 import { loadTeamMonth, savedTeamMonth, teamDepartments } from "@/lib/teamCalendar";
-import { loadCompanyHolidays, savedCompanyHolidays, type CompanyHoliday } from "@/lib/companyHolidays";
+import { loadHolidaysFrom, savedHolidaysFrom, type CompanyHoliday } from "@/lib/companyHolidays";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 
 const LIFF_ID = "2008617589-89gR1Y3Y";
@@ -93,7 +93,7 @@ const Dashboard = ({ employeePreview = false, profile, registration }: { employe
   const [userDept, setUserDept] = useState<string>(registration?.department ?? "");
   const now = bangkokNow();
   const year = Number(now.date.slice(0, 4));
-  const [holidays, setHolidays] = useState<CompanyHoliday[] | null>(() => savedCompanyHolidays(year));
+  const [holidays, setHolidays] = useState<CompanyHoliday[] | null>(() => savedHolidaysFrom(year));
   const [offToday, setOffToday] = useState<number | null>(null);
   const [isIntern, setIsIntern] = useState(false);
   const [sopPending, setSopPending] = useState<number | null>(null);
@@ -153,7 +153,7 @@ const Dashboard = ({ employeePreview = false, profile, registration }: { employe
 
   useEffect(() => {
     let active = true;
-    loadCompanyHolidays(year).then(list => { if (active) setHolidays(list); }).catch(() => undefined);
+    loadHolidaysFrom(year).then(list => { if (active) setHolidays(list); }).catch(() => undefined);
     return () => { active = false; };
   }, [year]);
 

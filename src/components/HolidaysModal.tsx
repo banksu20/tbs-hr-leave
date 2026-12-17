@@ -7,7 +7,7 @@ import {
 } from "@/components/ui/dialog";
 import { useLanguage } from "@/hooks/useLanguage";
 import { CalendarDays, Loader2, AlertCircle, ChevronDown, PartyPopper } from "lucide-react";
-import { loadCompanyHolidays, savedCompanyHolidays, type CompanyHoliday } from "@/lib/companyHolidays";
+import { loadHolidaysFrom, savedHolidaysFrom, type CompanyHoliday } from "@/lib/companyHolidays";
 
 interface HolidaysModalProps {
   open: boolean;
@@ -24,7 +24,7 @@ const HolidaysModal = ({ open, onOpenChange }: HolidaysModalProps) => {
   const th = language === 'th';
   const locale = th ? 'th-TH' : 'en-GB';
   const currentYear = Number(new Intl.DateTimeFormat('en',{year:'numeric',timeZone:'Asia/Bangkok'}).format(new Date()));
-  const [holidays, setHolidays] = useState<Holiday[]>(() => savedCompanyHolidays(currentYear) ?? []);
+  const [holidays, setHolidays] = useState<Holiday[]>(() => savedHolidaysFrom(currentYear) ?? []);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
   const [showPast, setShowPast] = useState(false);
@@ -33,11 +33,11 @@ const HolidaysModal = ({ open, onOpenChange }: HolidaysModalProps) => {
   const title = (h: Holiday) => th ? (h.localName || h.name) : (h.name || h.localName);
 
   const fetchHolidays = useCallback(async () => {
-    const saved = savedCompanyHolidays(currentYear);
+    const saved = savedHolidaysFrom(currentYear);
     if (saved) setHolidays(saved); else setLoading(true);
     setError(false);
     try {
-      setHolidays(await loadCompanyHolidays(currentYear));
+      setHolidays(await loadHolidaysFrom(currentYear));
     } catch {
       if (!saved) { setError(true); setHolidays([]); }
     } finally {
@@ -50,6 +50,9 @@ const HolidaysModal = ({ open, onOpenChange }: HolidaysModalProps) => {
   const today = bangkokToday();
   const upcoming = holidays.filter(h => h.date >= today);
   const past = holidays.filter(h => h.date < today);
+  const thisYear = holidays.filter(h => h.date.startsWith(String(currentYear)));
+  const leftThisYear = thisYear.filter(h => h.date >= today).length;
+  const nextYear = holidays.length > thisYear.length;
   const next = upcoming[0];
   const rest = upcoming.slice(1);
   const countdown = (date: string) => {
@@ -83,7 +86,7 @@ const HolidaysModal = ({ open, onOpenChange }: HolidaysModalProps) => {
 
   const monthList = (list: Holiday[], dim = false) => groups(list).map(g => (
     <section key={g.month}>
-      <h3 className="sticky top-0 bg-white/95 backdrop-blur py-1.5 text-xs font-bold uppercase tracking-wide text-slate-400">{fmt(g.month + '-15', { month: 'long' })}</h3>
+      <h3 className="sticky top-0 bg-white/95 backdrop-blur py-1.5 text-xs font-bold uppercase tracking-wide text-slate-400">{fmt(g.month + '-15', g.month.startsWith(String(currentYear)) ? { month: 'long' } : { month: 'long', year: 'numeric' })}</h3>
       <ul className="divide-y divide-slate-100">{g.items.map(h => row(h, dim))}</ul>
     </section>
   ));
@@ -94,9 +97,9 @@ const HolidaysModal = ({ open, onOpenChange }: HolidaysModalProps) => {
         <DialogHeader className="text-left">
           <DialogTitle className="flex items-center gap-2 text-lg text-slate-800">
             <CalendarDays className="h-5 w-5 text-emerald-600" />
-            {th?'ปฏิทินวันหยุด':'Company holidays'} {currentYear}
+            {th?'ปฏิทินวันหยุด':'Company holidays'} {currentYear}{nextYear ? `–${currentYear + 1}` : ''}
           </DialogTitle>
-          {!loading && !error && holidays.length > 0 && <p className="text-xs text-slate-500">{th ? `เหลืออีก ${upcoming.length} จาก ${holidays.length} วันในปีนี้` : `${upcoming.length} of ${holidays.length} still to come this year`}</p>}
+          {!loading && !error && holidays.length > 0 && <p className="text-xs text-slate-500">{th ? `เหลืออีก ${leftThisYear} จาก ${thisYear.length} วันในปีนี้` : `${leftThisYear} of ${thisYear.length} still to come this year`}</p>}
         </DialogHeader>
 
         <div className="overflow-y-auto flex-1 -mx-5 px-5">

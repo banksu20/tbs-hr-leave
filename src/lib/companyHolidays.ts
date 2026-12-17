@@ -31,3 +31,13 @@ export function loadCompanyHolidays(year: number): Promise<CompanyHoliday[]> {
   requests.set(year, request);
   return request;
 }
+
+export function savedHolidaysFrom(year: number): CompanyHoliday[] | null {
+  const current = savedCompanyHolidays(year);
+  return current ? [...current, ...(savedCompanyHolidays(year + 1) ?? [])] : null;
+}
+
+export function loadHolidaysFrom(year: number): Promise<CompanyHoliday[]> {
+  return Promise.all([loadCompanyHolidays(year), loadCompanyHolidays(year + 1).catch(() => [])])
+    .then(([current, next]) => [...current, ...next]);
+}
