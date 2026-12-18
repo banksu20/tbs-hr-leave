@@ -14,7 +14,7 @@ const schema=z.discriminatedUnion('action',[
  z.object({action:z.literal('crm-clients'),query:z.string().trim().max(80).default('')}),
  z.object({action:z.literal('crm-quotation'),leadId:id.optional(),clientName:z.string().trim().min(1).max(160),companyName:z.string().trim().max(160).default(''),requestKey:z.string().regex(/^[A-Za-z0-9-]{8,80}$/)}),
  z.object({action:z.literal('start'),purpose:z.enum(['deal','care']),dealRef:z.string().trim().max(120).default(''),mode:z.enum(['car','motorcycle','grab','taxi']),startFrom:z.enum(['office','home']),clientName:z.string().trim().min(1).max(160),destLat:lat.optional(),destLng:lng.optional(),destLabel:z.string().max(300).default(''),appointment:time,lat:lat.optional(),lng:lng.optional(),accuracy:acc,route:pick.optional()}),
- z.object({action:z.literal('backdate'),date:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),purpose:z.enum(['deal','care']),mode:z.enum(['car','motorcycle','grab','taxi']),note:z.string().trim().min(5).max(1000),stops:z.array(z.object({clientName:z.string().trim().min(1).max(160),dealRef:z.string().trim().max(120).default(''),destLat:lat,destLng:lng,destLabel:z.string().max(300).default('')})).min(1).max(10),routes:z.array(pick).max(11).optional()}),
+ z.object({action:z.literal('backdate'),date:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),purpose:z.enum(['deal','care']),mode:z.enum(['car','motorcycle','grab','taxi']),note:z.string().trim().min(5).max(1000),stops:z.array(z.object({clientName:z.string().trim().min(1).max(160),dealRef:z.string().trim().max(120).default(''),destLat:lat.optional(),destLng:lng.optional(),destLabel:z.string().max(300).default('')})).min(1).max(10),routes:z.array(pick).max(11).optional()}),
  z.object({action:z.literal('evidence-add'),tripId:id,...file}),
  z.object({action:z.literal('evidence-remove'),tripId:id,evidenceId:z.string().uuid()}),
  z.object({action:z.literal('add-stop'),tripId:id,dealRef:z.string().trim().max(120).default(''),clientName:z.string().trim().min(1).max(160),destLat:lat.optional(),destLng:lng.optional(),destLabel:z.string().max(300).default(''),route:pick.optional()}),
@@ -138,10 +138,13 @@ export default async function handler(req:VercelRequest,res:VercelResponse){
    if(s.trip)return json(res,409,{...s,ok:false,error:'Finish your open trip first.'});
    if(s.settings?.officeLat==null||s.settings.officeLng==null)return json(res,409,{error:'HR has not set the office location yet.'});
    const office={lat:Number(s.settings.officeLat),lng:Number(s.settings.officeLng)};
-   const path=[office,...b.stops.map(x=>({lat:x.destLat,lng:x.destLng})),office];
+   const known=b.stops.every(x=>x.destLat!=null&&x.destLng!=null);
+   if(!known&&perKm(b.mode))return json(res,422,{error:'Add the place for each client.'});
+   const spots=[office,...b.stops.map(x=>x.destLat!=null&&x.destLng!=null?{lat:x.destLat,lng:x.destLng}:null),office];
+   const path=spots as LL[];
    const {routes:picks,...rest}=b;
    if(!perKm(b.mode)){
-    const legs=await Promise.all(path.slice(1).map((to,i)=>routeKm(path[i],to)));
+    const legs=await Promise.all(spots.slice(1).map((to,i)=>to&&spots[i]?routeKm(spots[i]!,to):0));
     out=await call('travel-backdate',{...rest,accountId,legs});
    }else{
     const keys=path.slice(1).map((_,i)=>`backdate|${i}`);

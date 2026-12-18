@@ -376,19 +376,20 @@ function RoutePicker({options,value,onChange,text}:{options:RouteOption[];value:
  </button>)}</div>;
 }
 
-type PastStop={client:ClientChoice;place:Place};
+type PastStop={client:ClientChoice;place:Place|null};
 function PastForm({state,text,run,onClose}:{state:TravelState;text:T;run:Run;onClose:()=>void}){
  const range=state.backdate!;
  const [date,setDate]=useState(range.to),[purpose,setPurpose]=useState<'deal'|'care'>('deal'),[mode,setMode]=useState<TravelMode>('car'),[note,setNote]=useState('');
  const [stops,setStops]=useState<PastStop[]>([]),[client,setClient]=useState<ClientChoice|null>(null),[place,setPlace]=useState<Place|null>(null),[pick,setPick]=useState(0);
  const [roads,setRoads]=useState<{body:Record<string,unknown>;names:string[];legs:RouteOption[][];picks:number[]}|null>(null);
- const all=[...stops,...(client&&place?[{client,place}]:[])];
+ const needPlace=perKm(mode);
+ const all:PastStop[]=[...stops,...(client&&(place||!needPlace)?[{client,place}]:[])];
  const dateOk=!!date&&date>=range.from&&date<=range.to;
- const missing=!dateOk?text('Choose the trip date','เลือกวันที่เดินทาง'):!all.length?text('Choose the client and place','เลือกลูกค้าและสถานที่'):note.trim().length<5?text('Say why it is late','บอกเหตุผลที่เบิกย้อนหลัง'):'';
- const addMore=()=>{if(client&&place){setStops(x=>[...x,{client,place}]);setClient(null);setPlace(null);setPick(n=>n+1);}};
+ const missing=!dateOk?text('Choose the trip date','เลือกวันที่เดินทาง'):!all.length?(needPlace?text('Choose the client and place','เลือกลูกค้าและสถานที่'):text('Choose the client','เลือกลูกค้า')):needPlace&&all.some(x=>!x.place)?text('Add the place for each client','ใส่สถานที่ของลูกค้าทุกราย'):note.trim().length<5?text('Say why it is late','บอกเหตุผลที่เบิกย้อนหลัง'):'';
+ const addMore=()=>{if(client&&(place||!needPlace)){setStops(x=>[...x,{client,place}]);setClient(null);setPlace(null);setPick(n=>n+1);}};
  const send=()=>run(async()=>{
   const list=[];
-  for(const x of all)list.push({clientName:x.client.name,dealRef:purpose==='deal'?await quoteFor(x.client):'',destLat:x.place.lat,destLng:x.place.lng,destLabel:x.place.label});
+  for(const x of all)list.push({clientName:x.client.name,dealRef:purpose==='deal'?await quoteFor(x.client):'',...(x.place?{destLat:x.place.lat,destLng:x.place.lng,destLabel:x.place.label}:{})});
   const body={date,purpose,mode,note:note.trim(),stops:list};
   const s=await travelAction('backdate',body);
   if(s.routeChoice?.legs?.length){const names=[text('Office','ออฟฟิศ'),...list.map(x=>x.clientName),text('Office','ออฟฟิศ')];setRoads({body,names,legs:s.routeChoice.legs.map(l=>l.options),picks:s.routeChoice.legs.map(()=>0)});}
@@ -410,12 +411,13 @@ function PastForm({state,text,run,onClose}:{state:TravelState;text:T;run:Run;onC
    <p className="mt-1.5 text-xs text-slate-400">{text('Last 30 days, not today.','ภายใน 30 วัน ไม่รวมวันนี้')}</p></div>
   <div><span className={label}>{text('Purpose','วัตถุประสงค์')}</span><Segmented<'deal'|'care'> value={purpose} onChange={p=>{setPurpose(p);setStops([]);setClient(null);setPick(n=>n+1);}} options={[['deal',text('Close a deal','ปิดดีล')],['care',text('Customer care','ดูแลลูกค้า')]]}/></div>
   <div className="space-y-3"><span className={label}>{text('Clients you visited','ลูกค้าที่ไปพบ')}</span>
-   {stops.map((x,i)=><div key={i} className="flex items-center gap-3 rounded-2xl bg-slate-50 p-3"><span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-sky-600 text-xs font-bold text-white">{i+1}</span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-slate-900">{x.client.name}</span><span className="block truncate text-xs text-slate-500">{x.place.label}</span></span><button type="button" onClick={()=>setStops(l=>l.filter((_,j)=>j!==i))} aria-label={text('Remove','ลบ')} className="rounded-full p-1.5 text-slate-400"><X className="h-4 w-4"/></button></div>)}
+   {stops.map((x,i)=><div key={i} className="flex items-center gap-3 rounded-2xl bg-slate-50 p-3"><span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-sky-600 text-xs font-bold text-white">{i+1}</span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-slate-900">{x.client.name}</span><span className="block truncate text-xs text-slate-500">{x.place?.label??text('No place','ไม่มีสถานที่')}</span></span><button type="button" onClick={()=>setStops(l=>l.filter((_,j)=>j!==i))} aria-label={text('Remove','ลบ')} className="rounded-full p-1.5 text-slate-400"><X className="h-4 w-4"/></button></div>)}
    {stops.length+1<=10&&<div className="space-y-2.5">
     {stops.length>0&&<p className="text-xs font-semibold text-slate-500">{text(`Client ${stops.length+1}`,`ลูกค้ารายที่ ${stops.length+1}`)}</p>}
     <ClientPicker key={`${purpose}-${pick}`} text={text} deal={purpose==='deal'} value={client} onChange={setClient}/>
+    {!needPlace&&<p className="text-xs text-slate-400">{text('Place is optional','สถานที่ไม่บังคับ')}</p>}
     <PlacePicker key={`p-${pick}`} text={text} value={place} onChange={setPlace}/>
-    {client&&place&&stops.length+1<10&&<button type="button" onClick={addMore} className={secondary}><Plus className="h-4 w-4"/>{text('Add another client','เพิ่มลูกค้าอีกราย')}</button>}
+    {client&&(place||!needPlace)&&stops.length+1<10&&<button type="button" onClick={addMore} className={secondary}><Plus className="h-4 w-4"/>{text('Add another client','เพิ่มลูกค้าอีกราย')}</button>}
    </div>}
   </div>
   <div><span className={label}>{text('Travel by','เดินทางโดย')}</span><Tiles<TravelMode> value={mode} onChange={setMode} options={modeTiles(state,text)}/>

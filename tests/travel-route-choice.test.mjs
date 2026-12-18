@@ -2,7 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';import {PGl
 const db=new PGlite();const q=async(s,p=[])=>(await db.query(s,p)).rows;
 await db.exec(readFileSync('tests/employee-cancellation.test.mjs','utf8').match(/await db.exec\(`([\s\S]*?)`\);/)[1]);
 const files=JSON.parse(readFileSync('tests/leave-policy.test.mjs','utf8').match(/const files=(\[.*?\]);/s)[1].replaceAll("'",'"'));
-const later=readdirSync('n8n/sql').filter(f=>/^(0(4[3-9]|[5-9]\d)|1[01]\d|120|122|130|131|137|138|139|140|141)_/.test(f)).sort().map(f=>f.replace('.sql',''));
+const later=readdirSync('n8n/sql').filter(f=>/^(0(4[3-9]|[5-9]\d)|1[01]\d|120|122|130|131|137|138|139|140|141|142)_/.test(f)).sort().map(f=>f.replace('.sql',''));
 for(const f of [...files,...later])await db.exec(readFileSync('n8n/sql/'+f+'.sql','utf8'));
 const S='U'+'8'.repeat(32);
 const go=async(operation,payload)=>(await q('SELECT tbs_cancellation($1,$2::jsonb) r',[operation,JSON.stringify({accountId:S,...payload})]))[0].r;
@@ -57,7 +57,7 @@ test('a past trip records each chosen route, and the shortest pick is not marked
 });
 
 test('the migration can run again',async()=>{
- for(const f of ['138_route_choice','139_past_trip_routes','140_route_at_start','141_place_optional_for_fares'])await db.exec(readFileSync('n8n/sql/'+f+'.sql','utf8'));
+ for(const f of ['138_route_choice','139_past_trip_routes','140_route_at_start','141_place_optional_for_fares','142_past_fares_without_place'])await db.exec(readFileSync('n8n/sql/'+f+'.sql','utf8'));
  assert.equal((await q("SELECT count(*)::int n FROM pg_proc WHERE proname='tbs_trip_json_before_routes'"))[0].n,1);
  assert.equal((await go('travel-state',{})).ok,true);
 });
@@ -66,7 +66,7 @@ test('live order: 138 went in before 137, and 139 keeps past-trip routes',async(
  const db2=new PGlite();const q2=async(x,p=[])=>(await db2.query(x,p)).rows;
  await db2.exec(readFileSync('tests/employee-cancellation.test.mjs','utf8').match(/await db.exec\(`([\s\S]*?)`\);/)[1]);
  const early=readdirSync('n8n/sql').filter(f=>/^(0(4[3-9]|[5-9]\d)|1[01]\d|120|122|130|131)_/.test(f)).sort().map(f=>f.replace('.sql',''));
- for(const f of [...files,...early,'138_route_choice','137_backdated_trips','139_past_trip_routes','139_past_trip_routes','140_route_at_start','141_place_optional_for_fares'])await db2.exec(readFileSync('n8n/sql/'+f+'.sql','utf8'));
+ for(const f of [...files,...early,'138_route_choice','137_backdated_trips','139_past_trip_routes','139_past_trip_routes','140_route_at_start','141_place_optional_for_fares','142_past_fares_without_place'])await db2.exec(readFileSync('n8n/sql/'+f+'.sql','utf8'));
  const go2=async(operation,payload)=>(await q2('SELECT tbs_cancellation($1,$2::jsonb) r',[operation,JSON.stringify({accountId:S,...payload})]))[0].r;
  await q2("INSERT INTO tbs_employees(user_id,first_name,last_name,nickname,department,status,employment_type) VALUES($1,'Golf','Test','Golf','SEM','active','employee')",[S]);
  await q2("INSERT INTO tbs_travel_access(user_id,allowed) VALUES($1,true)",[S]);
@@ -116,5 +116,18 @@ test('grab and taxi trips do not need the place, car trips do',async()=>{
  s=await go('travel-start',{...base,mode:'car',destLat:13.75,destLng:100.54});
  assert.equal(s.ok,true);
  assert.equal((await go('travel-add-stop',{tripId:s.trip.id,clientName:'Client J'})).statusCode,422);
+ await go('travel-cancel',{tripId:s.trip.id});
+});
+
+test('a past grab trip does not need the place, a past car trip does',async()=>{
+ const date=await ago(3);
+ const base={date,purpose:'care',note:'Forgot to start the trip',stops:[{clientName:'Client K'},{clientName:'Client L',destLat:13.8,destLng:100.6,destLabel:'Ladprao'}],legs:[0,0,0]};
+ assert.equal((await go('travel-backdate',{...base,mode:'car'})).statusCode,422);
+ const s=await go('travel-backdate',{...base,mode:'grab'});
+ assert.equal(s.ok,true);
+ assert.deepEqual(s.trip.stops.map(x=>[x.clientName,x.lat==null?null:Number(x.lat),x.label]),[['Client K',null,''],['Client L',13.8,'Ladprao']]);
+ await q("INSERT INTO tbs_trip_receipts(trip_id,kind,mime,content,amount) VALUES($1,'grab','image/png','\\x00',450)",[s.trip.id]);
+ const f=(await q('SELECT tbs_trip_flags(t) f FROM tbs_trips t WHERE id=$1',[s.trip.id]))[0].f;
+ assert.equal(f.includes('fare_high'),false);assert.equal(f.includes('backdated'),true);
  await go('travel-cancel',{tripId:s.trip.id});
 });

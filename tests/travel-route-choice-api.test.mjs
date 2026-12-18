@@ -121,3 +121,13 @@ test('the place is optional for grab and taxi only',async()=>{
  r=await send({action:'arrive',tripId:7,stopId:3,prevPointId:1,manualReason:'GPS not working here'});
  assert.equal(r.status,422);assert.deepEqual(calls,['travel-state']);
 });
+
+test('a past grab trip can skip the place, a past car trip cannot',async()=>{
+ state={ok:true,settings:{officeLat:office.lat,officeLng:office.lng},trip:null,backdate:{allowed:true}};
+ const body={action:'backdate',date:'2026-12-10',purpose:'care',mode:'grab',note:'Forgot to start the trip',stops:[{clientName:'A'},{clientName:'B',destLat:client.lat,destLng:client.lng}]};
+ let r=await send(body);
+ assert.deepEqual(calls,['travel-state','travel-backdate']);
+ assert.deepEqual(last.legs,[0,0,9]);assert.equal(google,1);
+ r=await send({...body,mode:'car'});
+ assert.equal(r.status,422);assert.deepEqual(calls,['travel-state']);
+});
