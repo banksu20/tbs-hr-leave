@@ -13,11 +13,11 @@ const schema=z.discriminatedUnion('action',[
  z.object({action:z.literal('place'),query:z.string().trim().min(2).max(2000)}),
  z.object({action:z.literal('crm-clients'),query:z.string().trim().max(80).default('')}),
  z.object({action:z.literal('crm-quotation'),leadId:id.optional(),clientName:z.string().trim().min(1).max(160),companyName:z.string().trim().max(160).default(''),requestKey:z.string().regex(/^[A-Za-z0-9-]{8,80}$/)}),
- z.object({action:z.literal('start'),purpose:z.enum(['deal','care']),dealRef:z.string().trim().max(120).default(''),mode:z.enum(['car','motorcycle','grab','taxi']),startFrom:z.enum(['office','home']),clientName:z.string().trim().min(1).max(160),destLat:lat,destLng:lng,destLabel:z.string().max(300).default(''),appointment:time,lat:lat.optional(),lng:lng.optional(),accuracy:acc}),
+ z.object({action:z.literal('start'),purpose:z.enum(['deal','care']),dealRef:z.string().trim().max(120).default(''),mode:z.enum(['car','motorcycle','grab','taxi']),startFrom:z.enum(['office','home']),clientName:z.string().trim().min(1).max(160),destLat:lat,destLng:lng,destLabel:z.string().max(300).default(''),appointment:time,lat:lat.optional(),lng:lng.optional(),accuracy:acc,route:pick.optional()}),
  z.object({action:z.literal('backdate'),date:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),purpose:z.enum(['deal','care']),mode:z.enum(['car','motorcycle','grab','taxi']),note:z.string().trim().min(5).max(1000),stops:z.array(z.object({clientName:z.string().trim().min(1).max(160),dealRef:z.string().trim().max(120).default(''),destLat:lat,destLng:lng,destLabel:z.string().max(300).default('')})).min(1).max(10),routes:z.array(pick).max(11).optional()}),
  z.object({action:z.literal('evidence-add'),tripId:id,...file}),
  z.object({action:z.literal('evidence-remove'),tripId:id,evidenceId:z.string().uuid()}),
- z.object({action:z.literal('add-stop'),tripId:id,dealRef:z.string().trim().max(120).default(''),clientName:z.string().trim().min(1).max(160),destLat:lat,destLng:lng,destLabel:z.string().max(300).default('')}),
+ z.object({action:z.literal('add-stop'),tripId:id,dealRef:z.string().trim().max(120).default(''),clientName:z.string().trim().min(1).max(160),destLat:lat,destLng:lng,destLabel:z.string().max(300).default(''),route:pick.optional()}),
  z.object({action:z.literal('arrive'),tripId:id,stopId:id,prevPointId:id,lat:lat.optional(),lng:lng.optional(),accuracy:acc,manualReason:manual,route:pick.optional()}),
  z.object({action:z.literal('return'),tripId:id,prevPointId:id,lat:lat.optional(),lng:lng.optional(),accuracy:acc,manualReason:manual,route:pick.optional()}),
  z.object({action:z.literal('receipt-read'),...file}),
@@ -32,7 +32,7 @@ const schema=z.discriminatedUnion('action',[
  z.object({action:z.literal('payee-save'),nameTh:z.string().trim().min(2).max(120),nameEn:z.string().trim().min(2).max(120),position:z.string().trim().min(2).max(120),idNo:z.string().trim().max(20),bank:z.string().trim().min(2).max(80),account:z.string().trim().max(30)}),
 ]);
 type Point={id:number;kind:string;lat:number;lng:number};
-type State={ok?:boolean;statusCode?:number;error?:string;settings?:{officeLat:number|null;officeLng:number|null;radius?:number};trip?:{id:number;mode?:string;points:Point[];stops?:{id:number;lat:number;lng:number}[]}|null;backdate?:{allowed?:boolean}};
+type State={ok?:boolean;statusCode?:number;error?:string;settings?:{officeLat:number|null;officeLng:number|null;radius?:number};trip?:{id:number;mode?:string;points:Point[];stops?:{id:number;lat:number;lng:number;planKm?:number|string|null;planVia?:string|null;planShortestKm?:number|string|null}[]}|null;backdate?:{allowed?:boolean}};
 const CLIENT_RADIUS_M=1000;
 const tidy=(r:ReceiptRead):ReceiptRead=>({amount:r.amount??null,date:r.date??null,kind:r.kind??null,time:r.time??null,isReceipt:r.isReceipt??null,merchant:r.merchant??null,ref:r.ref??null});
 const signRead=(content:string,r:ReceiptRead)=>createHmac('sha256',webhookSecret()??'').update(createHash('sha256').update(content).digest('hex')+'|'+JSON.stringify(tidy(r))).digest('hex');
@@ -110,7 +110,8 @@ export default async function handler(req:VercelRequest,res:VercelResponse){
    const from={lat:Number(last.lat),lng:Number(last.lng)};
    const extra:Record<string,unknown>={};
    let km:number;
-   if(perKm(s.trip?.mode)){
+   if(stop?.planKm!=null){km=Number(stop.planKm);extra.route={via:stop.planVia??'',shortestKm:Math.min(Number(stop.planShortestKm??stop.planKm),km)};}
+   else if(perKm(s.trip?.mode)){
     const key=`${b.action}|${b.tripId}|${last.id}`;
     if(pickOk(key,from,here,b.route)){km=b.route!.km;extra.route={via:b.route!.via,shortestKm:b.route!.shortestKm};}
     else{
@@ -151,6 +152,31 @@ export default async function handler(req:VercelRequest,res:VercelResponse){
     }
     out=await call('travel-backdate',{...rest,accountId,legs:chosen.map(p=>p.km),legRoutes:chosen.map(p=>({via:p.via,shortestKm:p.shortestKm}))});
    }
+  }else if(b.action==='start'||b.action==='add-stop'){
+   const {route:_r,...body}=b;void _r;
+   let route:{km:number;via:string;shortestKm:number}|undefined;
+   if(b.action==='add-stop'||perKm(b.mode)){
+    const s=await call('travel-state',{accountId});
+    if(!s?.ok)return json(res,Number(s?.statusCode)||503,s??{error:'Service unavailable'});
+    const to={lat:b.destLat,lng:b.destLng};
+    let from:LL|undefined,key='';
+    if(b.action==='start'){
+     from=b.startFrom==='home'?(b.lat!=null&&b.lng!=null?{lat:b.lat,lng:b.lng}:undefined):s.settings?.officeLat!=null&&s.settings.officeLng!=null?{lat:Number(s.settings.officeLat),lng:Number(s.settings.officeLng)}:undefined;
+     key=`start|${accountId}|${b.startFrom}`;
+    }else if(s.trip?.id===b.tripId&&perKm(s.trip.mode)){
+     const last=s.trip.points.at(-1);
+     if(last){from={lat:Number(last.lat),lng:Number(last.lng)};key=`add-stop|${b.tripId}|${last.id}`;}
+    }
+    if(from){
+     if(pickOk(key,from,to,b.route))route={km:b.route!.km,via:b.route!.via,shortestKm:b.route!.shortestKm};
+     else{
+      const list=await routeOptions(from,to);
+      if(list.length>1)return json(res,200,{...s,ok:true,routeChoice:{options:signOptions(key,from,to,list)}});
+      if(list[0])route={km:list[0].km,via:list[0].via,shortestKm:list[0].km};
+     }
+    }
+   }
+   out=await call(`travel-${b.action}`,{...body,accountId,...(route?{route}:{})});
   }else if(b.action==='evidence-add'){
    const content=fileOk(b.mime,b.content);if(!content)return json(res,422,{error:'Use a photo or PDF up to 3 MB.'});
    out=await call('travel-evidence-add',{...b,accountId,content});

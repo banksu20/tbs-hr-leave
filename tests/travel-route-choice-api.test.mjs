@@ -70,3 +70,34 @@ test('a past car trip shows the roads for every leg, then saves the picks',async
  r=await send({...body,stops:[{clientName:'A',destLat:13.8,destLng:100.6}],routes:[legs[0].options[1],legs[1].options[0]]});
  assert.ok(r.body.routeChoice);
 });
+
+test('a car trip asks for the road at start, and check-in pays the planned road without asking again',async()=>{
+ state={ok:true,settings:{officeLat:office.lat,officeLng:office.lng,radius:200},trip:null};
+ const body={action:'start',purpose:'care',mode:'car',startFrom:'office',clientName:'A',destLat:client.lat,destLng:client.lng,appointment:'10:00'};
+ let r=await send(body);
+ assert.deepEqual(calls,['travel-state']);assert.equal(google,1);
+ const o=r.body.routeChoice.options;assert.equal(o.length,3);
+ r=await send({...body,route:o[1]});
+ assert.equal(google,0);assert.deepEqual(calls,['travel-state','travel-start']);
+ assert.deepEqual(last.route,{km:12.6,via:'Sukhumvit',shortestKm:11.05});
+ r=await send({...body,startFrom:'home',lat:13.8,lng:100.6,route:o[1]});
+ assert.ok(r.body.routeChoice);
+ state={...trip('car')};state.trip.stops=[{id:3,lat:client.lat,lng:client.lng,planKm:'12.60',planVia:'Sukhumvit',planShortestKm:'11.05'}];
+ r=await send(arrive);
+ assert.equal(google,0);assert.deepEqual(calls,['travel-state','travel-arrive']);
+ assert.equal(last.km,12.6);assert.deepEqual(last.route,{via:'Sukhumvit',shortestKm:11.05});
+ state={ok:true,settings:{officeLat:office.lat,officeLng:office.lng},trip:null};
+ r=await send({...body,mode:'grab'});
+ assert.equal(google,0);assert.deepEqual(calls,['travel-start']);assert.equal(last.route,undefined);
+});
+
+test('adding the next client asks for the road from where you are',async()=>{
+ state=trip('car');
+ const body={action:'add-stop',tripId:7,clientName:'B',destLat:13.8,destLng:100.6};
+ let r=await send(body);
+ assert.equal(google,1);const o=r.body.routeChoice.options;
+ r=await send({...body,route:o[2]});
+ assert.equal(google,0);assert.deepEqual(calls,['travel-state','travel-add-stop']);assert.equal(last.route.km,14.2);
+ r=await send({...body,tripId:8,route:o[2]});
+ assert.equal(google,0);assert.deepEqual(calls,['travel-state','travel-add-stop']);assert.equal(last.route,undefined);
+});

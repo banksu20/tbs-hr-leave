@@ -1,6 +1,6 @@
 import liff from '@line/liff';
 export type TripStatus='open'|'submitted'|'flagged'|'approved'|'rejected'|'paid'|'cancelled';
-export interface TripStop {id:number;seq:number;clientName:string;label:string;lat:number;lng:number;arrivedAt:string|null}
+export interface TripStop {id:number;seq:number;clientName:string;label:string;lat:number;lng:number;arrivedAt:string|null;planKm?:number|null;planVia?:string|null}
 export interface TripPoint {id:number;kind:'start_office'|'start_home'|'arrive'|'return_office';stopId:number|null;lat:number;lng:number;accuracy:number|null;manualReason?:string|null;at:string}
 export interface TripLeg {id:number;from:number;to:number;routeKm:number;km:number;amount:number;capped:boolean;via?:string|null;shortestKm?:number|null}
 export interface TripReceipt {id:string;kind:ReceiptKind;mime:string;readAmount:number|null;readDate:string|null;readTime?:string|null;readIsReceipt?:boolean|null;readKind?:ReceiptKind|null;readMerchant?:string|null;readRef?:string|null;duplicate?:boolean;wrongTime?:boolean;wrongKind?:boolean;amount:number;edited:boolean;needsOriginal:boolean;originalReceivedAt:string|null;createdAt:string;proofs?:{id:string;mime:string;createdAt:string}[];separate?:boolean}
