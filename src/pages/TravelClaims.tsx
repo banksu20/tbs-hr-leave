@@ -103,14 +103,15 @@ function StartForm({state,text,run}:{state:TravelState;text:T;run:Run}){
  const [mode,setMode]=useState<TravelMode>('car'),[appointment,setAppointment]=useState(''),[from,setFrom]=useState<'office'|'home'>('office');
  const homeOk=!!appointment&&appointment<state.settings.homeCutoff;
  useEffect(()=>{if(!homeOk&&from==='home')setFrom('office');},[homeOk,from]);
- const ready=client&&place&&appointment;
- const missing=!client?text('Choose the client','เลือกลูกค้า'):!place?text('Choose where you are going','เลือกสถานที่ที่จะไป'):!appointment?text('Add the appointment time','ใส่เวลานัด'):'';
+ const needPlace=mode==='car'||mode==='motorcycle';
+ const ready=client&&(place||!needPlace)&&appointment;
+ const missing=!client?text('Choose the client','เลือกลูกค้า'):!place&&needPlace?text('Choose where you are going','เลือกสถานที่ที่จะไป'):!appointment?text('Add the appointment time','ใส่เวลานัด'):'';
  const [choice,setChoice]=useState<{body:Record<string,unknown>;options:RouteOption[];pick:number}|null>(null);
  const send=async(body:Record<string,unknown>)=>{const s=await travelAction('start',body);setChoice(s.routeChoice?.options?.length?{body,options:s.routeChoice.options,pick:0}:null);return s;};
  const start=()=>run(async()=>{
   const pos=from==='home'?await currentPosition():null;
   const dealRef=purpose==='deal'?await quoteFor(client!):'';
-  return send({purpose,dealRef,mode,startFrom:from,clientName:client!.name,destLat:place!.lat,destLng:place!.lng,destLabel:place!.label,appointment,...(pos?{lat:pos.lat,lng:pos.lng,accuracy:pos.accuracy}:{})});
+  return send({purpose,dealRef,mode,startFrom:from,clientName:client!.name,...(place?{destLat:place.lat,destLng:place.lng,destLabel:place.label}:{}),appointment,...(pos?{lat:pos.lat,lng:pos.lng,accuracy:pos.accuracy}:{})});
  });
  if(choice)return <section className={card+' space-y-5'}>
   <div className="flex items-start gap-3"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-sky-100 text-sky-700"><Navigation className="h-5 w-5"/></span><div className="flex-1"><h2 className="text-lg font-bold text-slate-900">{text('Which way will you drive?','จะขับทางไหน')}</h2><p className="text-xs text-slate-500">{text('We pay the km of the route you pick.','จ่ายตามระยะของเส้นทางที่เลือก')}</p></div>
@@ -123,7 +124,7 @@ function StartForm({state,text,run}:{state:TravelState;text:T;run:Run}){
   <div className="flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-2xl bg-sky-100 text-sky-700"><Navigation className="h-5 w-5"/></span><div><h2 className="text-lg font-bold text-slate-900">{text('Start a trip','เริ่มทริป')}</h2><p className="text-xs text-slate-500">{text('Tap start when you leave. Distance is measured by road.','กดเริ่มตอนออกเดินทาง ระบบวัดระยะตามถนนจริง')}</p></div></div>
   <div><span className={label}>{text('Purpose','วัตถุประสงค์')}</span><Segmented<'deal'|'care'> value={purpose} onChange={p=>{setPurpose(p);setClient(null);}} options={[['deal',text('Close a deal','ปิดดีล')],['care',text('Customer care','ดูแลลูกค้า')]]}/></div>
   <div><span className={label}>{text('Client','ลูกค้า')}</span><ClientPicker key={purpose} text={text} deal={purpose==='deal'} value={client} onChange={setClient}/></div>
-  <div><span className={label}>{text('Where are you going?','ไปที่ไหน')}</span><PlacePicker text={text} value={place} onChange={setPlace}/></div>
+  <div><span className={label}>{text('Where are you going?','ไปที่ไหน')}{!needPlace&&<span className="font-normal text-slate-400"> · {text('optional','ไม่บังคับ')}</span>}</span><PlacePicker text={text} value={place} onChange={setPlace}/></div>
   <div><span className={label}>{text('Travel by','เดินทางโดย')}</span><Tiles<TravelMode> value={mode} onChange={setMode} options={modeTiles(state,text)}/></div>
   <div><label className={label} htmlFor="travel-time">{text('Appointment time','เวลานัด')}</label>
    <div className="relative"><Clock className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-slate-400"/><input id="travel-time" type="time" value={appointment} onChange={e=>setAppointment(e.target.value)} className={input+' pl-10'}/></div></div>
@@ -270,7 +271,8 @@ function OpenTrip({trip,text,run,onForm}:{trip:TripDetail;text:T;run:Run;onForm:
  const choose=()=>run(async()=>{const c=choice!;const s=await travelAction(c.action,{...c.body,route:c.options[c.pick]});setChoice(s.routeChoice?.options?.length?{...c,options:s.routeChoice.options,pick:0}:null);return s;});
  const [stopChoice,setStopChoice]=useState<{body:Record<string,unknown>;options:RouteOption[];pick:number}|null>(null);
  const sendStop=async(body:Record<string,unknown>)=>{const s=await travelAction('add-stop',body);if(s.routeChoice?.options?.length)setStopChoice({body,options:s.routeChoice.options,pick:0});else{setStopChoice(null);setAdding(false);setClient(null);setPlace(null);}return s;};
- const addStop=()=>run(async()=>{const dealRef=trip.purpose==='deal'?await quoteFor(client!):'';return sendStop({tripId:trip.id,dealRef,clientName:client!.name,destLat:place!.lat,destLng:place!.lng,destLabel:place!.label});});
+ const perKmTrip=trip.mode==='car'||trip.mode==='motorcycle';
+ const addStop=()=>run(async()=>{const dealRef=trip.purpose==='deal'?await quoteFor(client!):'';return sendStop({tripId:trip.id,dealRef,clientName:client!.name,...(place?{destLat:place.lat,destLng:place.lng,destLabel:place.label}:{})});});
  const legTo=(pointId?:number)=>pointId==null?undefined:trip.legs.find(l=>l.to===pointId);
  const startPoint=trip.points[0];
  const nodes:Node[]=[
@@ -336,8 +338,9 @@ function OpenTrip({trip,text,run,onForm}:{trip:TripDetail;text:T;run:Run;onForm:
    {adding&&!stopChoice&&<div className="mt-5 space-y-3 rounded-2xl bg-slate-50 p-4">
     <p className="text-sm font-bold text-slate-800">{text('Next client','ลูกค้ารายต่อไป')}</p>
     <ClientPicker text={text} deal={trip.purpose==='deal'} value={client} onChange={setClient} white/>
+    {!perKmTrip&&<p className="text-xs text-slate-400">{text('Place is optional','สถานที่ไม่บังคับ')}</p>}
     <PlacePicker text={text} value={place} onChange={setPlace}/>
-    <div className="flex gap-2"><button type="button" disabled={!client||!place} onClick={()=>void addStop()} className="flex-1 rounded-2xl bg-sky-600 py-3 text-sm font-bold text-white disabled:bg-slate-300">{text('Add client','เพิ่มลูกค้า')}</button><button type="button" onClick={()=>setAdding(false)} className="rounded-2xl bg-white px-5 text-sm font-semibold text-slate-600 ring-1 ring-slate-200">{text('Cancel','ยกเลิก')}</button></div>
+    <div className="flex gap-2"><button type="button" disabled={!client||(!place&&perKmTrip)} onClick={()=>void addStop()} className="flex-1 rounded-2xl bg-sky-600 py-3 text-sm font-bold text-white disabled:bg-slate-300">{text('Add client','เพิ่มลูกค้า')}</button><button type="button" onClick={()=>setAdding(false)} className="rounded-2xl bg-white px-5 text-sm font-semibold text-slate-600 ring-1 ring-slate-200">{text('Cancel','ยกเลิก')}</button></div>
    </div>}
   </section>
 

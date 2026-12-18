@@ -101,3 +101,23 @@ test('adding the next client asks for the road from where you are',async()=>{
  r=await send({...body,tripId:8,route:o[2]});
  assert.equal(google,0);assert.deepEqual(calls,['travel-state','travel-add-stop']);assert.equal(last.route,undefined);
 });
+
+test('the place is optional for grab and taxi only',async()=>{
+ state={ok:true,settings:{officeLat:office.lat,officeLng:office.lng},trip:null};
+ const body={action:'start',purpose:'care',mode:'grab',startFrom:'office',clientName:'A',appointment:'10:00'};
+ let r=await send(body);
+ assert.deepEqual(calls,['travel-start']);assert.equal(google,0);assert.equal(last.destLat,undefined);
+ r=await send({...body,mode:'car'});
+ assert.equal(r.status,422);assert.deepEqual(calls,[]);
+ state=trip('grab');
+ r=await send({action:'add-stop',tripId:7,clientName:'B'});
+ assert.deepEqual(calls,['travel-state','travel-add-stop']);assert.equal(google,0);
+ state=trip('car');
+ r=await send({action:'add-stop',tripId:7,clientName:'B'});
+ assert.equal(r.status,422);assert.deepEqual(calls,['travel-state']);
+ state=trip('grab');state.trip.stops=[{id:3,lat:null,lng:null}];
+ r=await send({...arrive,lat:13.9,lng:100.9});
+ assert.deepEqual(calls,['travel-state','travel-arrive']);
+ r=await send({action:'arrive',tripId:7,stopId:3,prevPointId:1,manualReason:'GPS not working here'});
+ assert.equal(r.status,422);assert.deepEqual(calls,['travel-state']);
+});

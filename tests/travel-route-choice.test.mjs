@@ -2,7 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';import {PGl
 const db=new PGlite();const q=async(s,p=[])=>(await db.query(s,p)).rows;
 await db.exec(readFileSync('tests/employee-cancellation.test.mjs','utf8').match(/await db.exec\(`([\s\S]*?)`\);/)[1]);
 const files=JSON.parse(readFileSync('tests/leave-policy.test.mjs','utf8').match(/const files=(\[.*?\]);/s)[1].replaceAll("'",'"'));
-const later=readdirSync('n8n/sql').filter(f=>/^(0(4[3-9]|[5-9]\d)|1[01]\d|120|122|130|131|137|138|139|140)_/.test(f)).sort().map(f=>f.replace('.sql',''));
+const later=readdirSync('n8n/sql').filter(f=>/^(0(4[3-9]|[5-9]\d)|1[01]\d|120|122|130|131|137|138|139|140|141)_/.test(f)).sort().map(f=>f.replace('.sql',''));
 for(const f of [...files,...later])await db.exec(readFileSync('n8n/sql/'+f+'.sql','utf8'));
 const S='U'+'8'.repeat(32);
 const go=async(operation,payload)=>(await q('SELECT tbs_cancellation($1,$2::jsonb) r',[operation,JSON.stringify({accountId:S,...payload})]))[0].r;
@@ -57,7 +57,7 @@ test('a past trip records each chosen route, and the shortest pick is not marked
 });
 
 test('the migration can run again',async()=>{
- for(const f of ['138_route_choice','139_past_trip_routes','140_route_at_start'])await db.exec(readFileSync('n8n/sql/'+f+'.sql','utf8'));
+ for(const f of ['138_route_choice','139_past_trip_routes','140_route_at_start','141_place_optional_for_fares'])await db.exec(readFileSync('n8n/sql/'+f+'.sql','utf8'));
  assert.equal((await q("SELECT count(*)::int n FROM pg_proc WHERE proname='tbs_trip_json_before_routes'"))[0].n,1);
  assert.equal((await go('travel-state',{})).ok,true);
 });
@@ -66,7 +66,7 @@ test('live order: 138 went in before 137, and 139 keeps past-trip routes',async(
  const db2=new PGlite();const q2=async(x,p=[])=>(await db2.query(x,p)).rows;
  await db2.exec(readFileSync('tests/employee-cancellation.test.mjs','utf8').match(/await db.exec\(`([\s\S]*?)`\);/)[1]);
  const early=readdirSync('n8n/sql').filter(f=>/^(0(4[3-9]|[5-9]\d)|1[01]\d|120|122|130|131)_/.test(f)).sort().map(f=>f.replace('.sql',''));
- for(const f of [...files,...early,'138_route_choice','137_backdated_trips','139_past_trip_routes','139_past_trip_routes','140_route_at_start'])await db2.exec(readFileSync('n8n/sql/'+f+'.sql','utf8'));
+ for(const f of [...files,...early,'138_route_choice','137_backdated_trips','139_past_trip_routes','139_past_trip_routes','140_route_at_start','141_place_optional_for_fares'])await db2.exec(readFileSync('n8n/sql/'+f+'.sql','utf8'));
  const go2=async(operation,payload)=>(await q2('SELECT tbs_cancellation($1,$2::jsonb) r',[operation,JSON.stringify({accountId:S,...payload})]))[0].r;
  await q2("INSERT INTO tbs_employees(user_id,first_name,last_name,nickname,department,status,employment_type) VALUES($1,'Golf','Test','Golf','SEM','active','employee')",[S]);
  await q2("INSERT INTO tbs_travel_access(user_id,allowed) VALUES($1,true)",[S]);
@@ -97,4 +97,24 @@ test('the road picked at start and for the next client is kept on the stop',asyn
  s=await go('travel-add-stop',{tripId:t.id,clientName:'Client R',destLat:13.8,destLng:100.6});
  assert.equal(s.trip.stops.at(-1).planKm,null);
  await go('travel-cancel',{tripId:t.id});
+});
+
+test('grab and taxi trips do not need the place, car trips do',async()=>{
+ const base={purpose:'care',startFrom:'office',clientName:'Client G',appointment:'10:00'};
+ assert.equal((await go('travel-start',{...base,mode:'car'})).statusCode,422);
+ let s=await go('travel-start',{...base,mode:'grab'});
+ assert.equal(s.ok,true);
+ assert.deepEqual(s.trip.stops.map(x=>[x.clientName,x.lat,x.lng,x.label]),[['Client G',null,null,'']]);
+ const t=s.trip;
+ s=await go('travel-arrive',{tripId:t.id,stopId:t.stops[0].id,prevPointId:t.points[0].id,lat:13.75,lng:100.54,km:9.5});
+ assert.equal(s.ok,true);assert.equal(s.trip.stops[0].arrivedAt!=null,true);
+ s=await go('travel-add-stop',{tripId:t.id,clientName:'Client H'});
+ assert.equal(s.ok,true);assert.equal(s.trip.stops[1].lat,null);
+ s=await go('travel-add-stop',{tripId:t.id,clientName:'Client I',destLat:13.8,destLng:100.6,destLabel:'Somewhere'});
+ assert.deepEqual([Number(s.trip.stops[2].lat),s.trip.stops[2].label],[13.8,'Somewhere']);
+ await go('travel-cancel',{tripId:t.id});
+ s=await go('travel-start',{...base,mode:'car',destLat:13.75,destLng:100.54});
+ assert.equal(s.ok,true);
+ assert.equal((await go('travel-add-stop',{tripId:s.trip.id,clientName:'Client J'})).statusCode,422);
+ await go('travel-cancel',{tripId:s.trip.id});
 });
