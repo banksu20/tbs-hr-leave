@@ -2,15 +2,16 @@ import liff from '@line/liff';
 export type TripStatus='open'|'submitted'|'flagged'|'approved'|'rejected'|'paid'|'cancelled';
 export interface TripStop {id:number;seq:number;clientName:string;label:string;lat:number;lng:number;arrivedAt:string|null}
 export interface TripPoint {id:number;kind:'start_office'|'start_home'|'arrive'|'return_office';stopId:number|null;lat:number;lng:number;accuracy:number|null;manualReason?:string|null;at:string}
-export interface TripLeg {id:number;from:number;to:number;routeKm:number;km:number;amount:number;capped:boolean}
+export interface TripLeg {id:number;from:number;to:number;routeKm:number;km:number;amount:number;capped:boolean;via?:string|null;shortestKm?:number|null}
 export interface TripReceipt {id:string;kind:ReceiptKind;mime:string;readAmount:number|null;readDate:string|null;readTime?:string|null;readIsReceipt?:boolean|null;readKind?:ReceiptKind|null;readMerchant?:string|null;readRef?:string|null;duplicate?:boolean;wrongTime?:boolean;wrongKind?:boolean;amount:number;edited:boolean;needsOriginal:boolean;originalReceivedAt:string|null;createdAt:string;proofs?:{id:string;mime:string;createdAt:string}[];separate?:boolean}
 export type TravelMode='car'|'motorcycle'|'grab'|'taxi';
 export const perKm=(mode:TravelMode)=>mode==='car'||mode==='motorcycle';
 export type ReceiptKind='toll'|'parking'|'grab'|'taxi'|'other';
-export interface TripSummary {id:number;date:string;purpose:'deal'|'care';dealRef:string|null;mode:TravelMode;startFrom:'office'|'home';appointment:string|null;rate:number;status:TripStatus;flags:string[];autoClosed:boolean;submittedAt:string|null;decidedAt:string|null;decidedBy:string|null;decisionNote:string|null;paidAt:string|null;clients:string[];km:number;kmAmount:number;receiptAmount:number;total:number;originalsWaiting:number;reopened?:boolean;canFix?:boolean;backdated?:boolean;lateNote?:string|null}
+export interface TripSummary {id:number;date:string;purpose:'deal'|'care';dealRef:string|null;mode:TravelMode;startFrom:'office'|'home';appointment:string|null;rate:number;status:TripStatus;flags:string[];autoClosed:boolean;submittedAt:string|null;decidedAt:string|null;decidedBy:string|null;decisionNote:string|null;paidAt:string|null;clients:string[];km:number;kmAmount:number;receiptAmount:number;total:number;originalsWaiting:number;reopened?:boolean;canFix?:boolean;backdated?:boolean;lateNote?:string|null;longerRoute?:boolean}
 export interface TripDetail extends TripSummary {stops:TripStop[];points:TripPoint[];legs:TripLeg[];receipts:TripReceipt[];evidence?:{id:string;mime:string;createdAt:string}[]}
 export interface Payee {nameTh:string;nameEn:string;position:string;idNo:string;bank:string;account:string;updatedAt?:string}
-export interface TravelState {payee?:Payee|null;eligible:boolean;configured:boolean;settings:{officeLat:number|null;officeLng:number|null;radius:number;rate:number;motorcycleRate?:number|null;homeCutoff:string};trip:TripDetail|null;recent:TripSummary[];submitted?:TripSummary;backdate?:{allowed:boolean;from:string;to:string}}
+export interface TravelState {payee?:Payee|null;eligible:boolean;configured:boolean;settings:{officeLat:number|null;officeLng:number|null;radius:number;rate:number;motorcycleRate?:number|null;homeCutoff:string};trip:TripDetail|null;recent:TripSummary[];submitted?:TripSummary;backdate?:{allowed:boolean;from:string;to:string};routeChoice?:{options?:RouteOption[];legs?:{options:RouteOption[]}[]}}
+export interface RouteOption {km:number;via:string;shortestKm:number;shortest:boolean;sig:string}
 export interface Place {lat:number;lng:number;label:string}
 export interface ReceiptRead {amount:number|null;date:string|null;kind:ReceiptKind|null;time:string|null;isReceipt:boolean|null;merchant:string|null;ref:string|null}
 export class TravelError extends Error {constructor(message:string,public status:number,public state?:TravelState,public distanceM?:number){super(message);}}

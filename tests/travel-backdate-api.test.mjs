@@ -7,7 +7,7 @@ const handler=loadTS({
  '../_lib/http.js':{headerValue:()=> 'Bearer x',json:(res,status,body)=>{res.status=status;res.body=body;return res;}},
  '../_lib/lineIdentity.js':{verifyLineIdentity:async()=>'U1'},
  '../_lib/n8nClient.js':{n8nPost:async(_,b)=>{calls.push(b.operation);last=b.payload;return b.operation==='travel-state'?state:{ok:true};}},
- '../_lib/maps.js':{findPlaces:async()=>[],routeKm:async(from,to)=>{routes.push([from,to]);return routes.length*1.5;},MapsError:class extends Error{}},
+ '../_lib/maps.js':{findPlaces:async()=>[],routeKm:async(from,to)=>{routes.push([from,to]);return routes.length*1.5;},routeOptions:async(from,to)=>{routes.push([from,to]);return [{km:routes.length*1.5,via:'Road '+routes.length}];},MapsError:class extends Error{}},
  '../_lib/readReceipt.js':{readReceipt:async()=>({})},
 })('api/_handlers/travel.ts').default;
 const send=async body=>{calls=[];routes=[];last=null;const res={setHeader(){}};await handler({method:'POST',body},res);return res;};
@@ -19,7 +19,7 @@ test('a past trip measures office → each client → office by road and sends t
  const r=await send(body);
  assert.equal(r.status,200);assert.deepEqual(calls,['travel-state','travel-backdate']);
  assert.deepEqual(routes.map(([f,t])=>[f.lat,t.lat]),[[office.lat,13.75],[13.75,13.8],[13.8,office.lat]]);
- assert.deepEqual(last.legs,[1.5,3,4.5]);assert.equal(last.accountId,'U1');assert.equal(last.stops[0].dealRef,'');
+ assert.deepEqual(last.legs,[1.5,3,4.5]);assert.deepEqual(last.legRoutes,[{via:'Road 1',shortestKm:1.5},{via:'Road 2',shortestKm:3},{via:'Road 3',shortestKm:4.5}]);assert.equal(last.routes,undefined);assert.equal(last.accountId,'U1');assert.equal(last.stops[0].dealRef,'');
 });
 
 test('no Google calls when past trips are off, a trip is open, or the form is incomplete',async()=>{

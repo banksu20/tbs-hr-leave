@@ -5,7 +5,7 @@ let sent=[],reply=()=>({ok:true,json:async()=>({places:[{lat:13.7466,lng:100.539
 globalThis.fetch=async(url,init)=>{sent.push({url,init,body:init?.body?JSON.parse(init.body):null});return reply(url,init);};
 process.env.CEO_WEBHOOK_SECRET='test-secret';
 delete process.env.GOOGLE_MAPS_API_KEY;
-const {findPlaces,routeKm,coordsFromText}=loadTS({'./n8nClient.js':{N8N_BASE:'https://n8n.test'}})('api/_lib/maps.ts');
+const {findPlaces,routeKm,routeOptions,coordsFromText}=loadTS({'./n8nClient.js':{N8N_BASE:'https://n8n.test'}})('api/_lib/maps.ts');
 
 test('place search and distance go through the secured n8n maps route',async()=>{
  sent=[];
@@ -50,4 +50,15 @@ test('share.google links resolve to the shared place name',async()=>{
   :{ok:true,json:async()=>({places:[{lat:13.737,lng:100.611,label:'TBS Marketing - Head Office'}]})};
  assert.deepEqual(await findPlaces('https://share.google/abc123'),[{lat:13.737,lng:100.611,label:'TBS Marketing - Head Office'}]);
  assert.deepEqual(sent.at(-1).body,{op:'search',query:'TBS Marketing'});
+});
+
+test('route options ask for alternatives, shortest first, and fall back to one road',async()=>{
+ sent=[];
+ reply=()=>({ok:true,json:async()=>({meters:14200,routes:[{meters:14200,via:'  Expressway '},{meters:11050,via:'Rama 4'},{meters:11050,via:'Rama 4 again'},{meters:null},{meters:12600,via:'Sukhumvit'},{meters:20000,via:'Far'}]})});
+ assert.deepEqual(await routeOptions({lat:13.7,lng:100.5},{lat:13.8,lng:100.6}),[{km:11.05,via:'Rama 4'},{km:12.6,via:'Sukhumvit'},{km:14.2,via:'Expressway'}]);
+ assert.deepEqual(sent[0].body,{op:'route',from:{lat:13.7,lng:100.5},to:{lat:13.8,lng:100.6},alternatives:true});
+ reply=()=>({ok:true,json:async()=>({meters:9000,polyline:'abc'})});
+ assert.deepEqual(await routeOptions({lat:13.7,lng:100.5},{lat:13.8,lng:100.6}),[{km:9,via:''}]);
+ reply=()=>({ok:true,json:async()=>({meters:null})});
+ assert.deepEqual(await routeOptions({lat:13.7,lng:100.5},{lat:13.8,lng:100.6}),[]);
 });

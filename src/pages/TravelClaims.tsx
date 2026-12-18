@@ -3,7 +3,7 @@ import {useNavigate,useSearchParams} from 'react-router-dom';
 import {createPortal} from 'react-dom';
 import {AlertTriangle,ArrowLeft,Bike,BookOpen,Briefcase,Building2,CalendarDays,History,Camera,Car,CarTaxiFront,Check,CheckCircle2,ChevronRight,Clock,ExternalLink,FileText,Flag,Home,ImagePlus,Link2,Loader2,MapPin,Navigation,Paperclip,Plus,Receipt,Search,ShieldCheck,Smartphone,Trash2,X,Landmark} from 'lucide-react';
 import {useLanguage} from '@/hooks/useLanguage';
-import {crmClients,crmQuotation,type CrmClient,currentPosition,findPlaces,loadTravel,money,prepareFile,readReceipt,receiptUrl,travelAction,TravelError,type Fix,type Place,type ReceiptKind,type ReceiptRead,type TravelState,type TripDetail,type TripReceipt,type TripStatus,type TripSummary,type TravelMode,flagLabel,tripDate,modeName,monthSummary,perKm,statusLabel} from '@/lib/travel';
+import {crmClients,crmQuotation,type CrmClient,currentPosition,findPlaces,loadTravel,money,prepareFile,readReceipt,receiptUrl,travelAction,TravelError,type Fix,type Place,type ReceiptKind,type ReceiptRead,type RouteOption,type TravelState,type TripDetail,type TripReceipt,type TripStatus,type TripSummary,type TravelMode,flagLabel,tripDate,modeName,monthSummary,perKm,statusLabel} from '@/lib/travel';
 
 import type {T} from '@/lib/travel';
 import {KBANK,accountText,bankEn} from '@/lib/banks';
@@ -239,11 +239,12 @@ function ReceiptSheet({trip,receipt,text,run,onClose}:{trip:TripDetail;receipt:T
  </div>;
 }
 
-type Node={key:string;title:string;sub?:string;icon:React.ReactNode;state:'done'|'next'|'todo';at?:string;leg?:{km:number;amount:number;capped:boolean};stopId?:number;manual?:boolean};
+type Node={key:string;title:string;sub?:string;icon:React.ReactNode;state:'done'|'next'|'todo';at?:string;leg?:{km:number;amount:number;capped:boolean;via?:string|null};stopId?:number;manual?:boolean};
 
 function OpenTrip({trip,text,run,onForm}:{trip:TripDetail;text:T;run:Run;onForm:()=>void}){
  const [adding,setAdding]=useState(false),[client,setClient]=useState<ClientChoice|null>(null),[place,setPlace]=useState<Place|null>(null),[confirmCancel,setConfirmCancel]=useState(false);
  const [noGps,setNoGps]=useState<{action:'arrive'|'return';stopId?:number;forgot?:boolean}|null>(null),[reason,setReason]=useState('');
+ const [choice,setChoice]=useState<{action:'arrive'|'return';body:Record<string,unknown>;options:RouteOption[];pick:number}|null>(null);
  const last=trip.points[trip.points.length-1];
  const back=last?.kind==='return_office';
  const next=back?undefined:trip.stops.find(s=>!s.arrivedAt);
@@ -253,9 +254,11 @@ function OpenTrip({trip,text,run,onForm}:{trip:TripDetail;text:T;run:Run;onForm:
   return go();
  };
  const locate=async(target:{action:'arrive'|'return';stopId?:number})=>{try{return await currentPosition();}catch(e){setNoGps(target);throw e;}};
- const arrive=(stopId:number)=>run(async()=>{const p=await locate({action:'arrive',stopId});return gpsCheck(p,()=>travelAction('arrive',{tripId:trip.id,stopId,prevPointId:last.id,...p}));});
- const ret=()=>run(async()=>{const p=await locate({action:'return'});return gpsCheck(p,()=>travelAction('return',{tripId:trip.id,prevPointId:last.id,...p}));});
- const withoutGps=()=>run(async()=>{const s=await travelAction(noGps!.action,{tripId:trip.id,prevPointId:last.id,...(noGps!.stopId!=null?{stopId:noGps!.stopId}:{}),manualReason:reason.trim()});setNoGps(null);setReason('');return s;});
+ const checkIn=async(action:'arrive'|'return',body:Record<string,unknown>)=>{const s=await travelAction(action,body);if(s.routeChoice?.options?.length)setChoice({action,body,options:s.routeChoice.options,pick:0});return s;};
+ const arrive=(stopId:number)=>run(async()=>{const p=await locate({action:'arrive',stopId});return gpsCheck(p,()=>checkIn('arrive',{tripId:trip.id,stopId,prevPointId:last.id,...p}));});
+ const ret=()=>run(async()=>{const p=await locate({action:'return'});return gpsCheck(p,()=>checkIn('return',{tripId:trip.id,prevPointId:last.id,...p}));});
+ const withoutGps=()=>run(async()=>{const s=await checkIn(noGps!.action,{tripId:trip.id,prevPointId:last.id,...(noGps!.stopId!=null?{stopId:noGps!.stopId}:{}),manualReason:reason.trim()});setNoGps(null);setReason('');return s;});
+ const choose=()=>run(async()=>{const c=choice!;const s=await travelAction(c.action,{...c.body,route:c.options[c.pick]});setChoice(s.routeChoice?.options?.length?{...c,options:s.routeChoice.options,pick:0}:null);return s;});
  const addStop=()=>run(async()=>{const dealRef=trip.purpose==='deal'?await quoteFor(client!):'';const s=await travelAction('add-stop',{tripId:trip.id,dealRef,clientName:client!.name,destLat:place!.lat,destLng:place!.lng,destLabel:place!.label});setAdding(false);setClient(null);setPlace(null);return s;});
  const legTo=(pointId?:number)=>pointId==null?undefined:trip.legs.find(l=>l.to===pointId);
  const startPoint=trip.points[0];
@@ -290,19 +293,25 @@ function OpenTrip({trip,text,run,onForm}:{trip:TripDetail;text:T;run:Run;onForm:
     <span className={`relative z-10 grid h-9 w-9 shrink-0 place-items-center rounded-full ${n.state==='done'?'bg-sky-600 text-white':n.state==='next'?'bg-white text-sky-700 ring-4 ring-sky-200':'bg-slate-100 text-slate-400'}`}>{n.icon}</span>
     <div className="min-w-0 flex-1 pt-1.5">
      {n.leg&&<p className="-mt-1 mb-1 inline-flex items-center gap-1 rounded-full bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-sky-700">+{money(n.leg.km)} {text('km','กม.')}{perKm(trip.mode)?` · ฿${money(n.leg.amount)}`:''}{n.leg.capped?' · '+text('capped','จำกัด'):''}</p>}
+     {n.leg?.via&&<p className="mb-1 truncate text-[11px] text-slate-500">{text('via','ผ่าน')} {n.leg.via}</p>}
      <div className="flex items-baseline justify-between gap-2"><p className={`font-semibold ${n.state==='todo'?'text-slate-400':'text-slate-900'}`}>{n.title}</p>{n.at&&<span className="shrink-0 text-xs text-slate-400">{clock(n.at)}</span>}</div>
      {n.sub&&<p className="truncate text-xs text-slate-500">{n.sub}</p>}
      {n.manual&&<p className="mt-1 inline-flex rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800">{text('Without GPS · accounting will check','ไม่มี GPS · ฝ่ายบัญชีจะตรวจ')}</p>}
-     {n.state==='next'&&n.stopId!=null&&<button type="button" onClick={()=>void arrive(n.stopId!)} className={primary+' mt-3 py-3.5'}><MapPin className="h-5 w-5"/>{text("I've arrived",'ถึงแล้ว')}</button>}
+     {n.state==='next'&&n.stopId!=null&&!choice&&<button type="button" onClick={()=>void arrive(n.stopId!)} className={primary+' mt-3 py-3.5'}><MapPin className="h-5 w-5"/>{text("I've arrived",'ถึงแล้ว')}</button>}
      {trip.reopened&&n.state==='next'&&n.stopId!=null&&<button type="button" onClick={()=>setNoGps({action:'arrive',stopId:n.stopId,forgot:true})} className={secondary+' mt-2'}>{text('I was there but forgot to check in','ไปมาแล้วแต่ลืมเช็กอิน')}</button>}
     </div></li>)}</ol>
+   {choice&&<div className="mt-5 space-y-3 rounded-2xl bg-slate-50 p-4">
+    <div><p className="text-sm font-bold text-slate-900">{text('Which way did you drive?','คุณขับทางไหน')}</p><p className="text-xs text-slate-500">{text('We pay the km of the route you pick.','จ่ายตามระยะของเส้นทางที่เลือก')}</p></div>
+    <RoutePicker options={choice.options} value={choice.pick} onChange={pick=>setChoice({...choice,pick})} text={text}/>
+    <div className="flex gap-2"><button type="button" onClick={()=>void choose()} className="flex-1 rounded-2xl bg-sky-600 py-3 text-sm font-bold text-white">{choice.action==='arrive'?text('Check in','เช็กอิน'):text('Confirm','ยืนยัน')}</button><button type="button" onClick={()=>setChoice(null)} className="rounded-2xl bg-white px-5 text-sm font-semibold text-slate-600 ring-1 ring-slate-200">{text('Cancel','ยกเลิก')}</button></div>
+   </div>}
    {noGps&&<div className="mt-5 space-y-3 rounded-2xl border border-amber-200 bg-amber-50 p-4">
     <p className="flex items-center gap-2 text-sm font-bold text-amber-900"><AlertTriangle className="h-4 w-4"/>{noGps.forgot?text('Forgot to check in?','ลืมเช็กอิน?'):text('Location not working?','หาตำแหน่งไม่ได้?')}</p>
     <p className="text-xs leading-relaxed text-amber-900/80">{noGps.action==='arrive'?text('No GPS? We use the client address. Accounting checks it.','ไม่มี GPS? ใช้ที่อยู่ลูกค้าแทน บัญชีจะตรวจ'):text('No GPS? We use the office address. Accounting checks it.','ไม่มี GPS? ใช้ที่อยู่ออฟฟิศแทน บัญชีจะตรวจ')}</p>
     <textarea value={reason} maxLength={300} rows={2} onChange={e=>setReason(e.target.value)} aria-label={noGps.forgot?text('What happened?','เกิดอะไรขึ้น'):text('Why is GPS not working?','ทำไม GPS ใช้ไม่ได้')} placeholder={noGps.forgot?text('e.g. forgot to tap at 16:30','เช่น ลืมกดตอน 16:30'):text('Why no GPS? e.g. no signal inside','ทำไมไม่มี GPS เช่น ในอาคารไม่มีสัญญาณ')} className={input+' bg-white'}/>
     <div className="flex gap-2"><button type="button" disabled={reason.trim().length<5} onClick={()=>void withoutGps()} className="flex-1 rounded-2xl bg-amber-600 py-3 text-sm font-bold text-white disabled:bg-slate-300">{text('Check in without GPS','เช็กอินโดยไม่ใช้ GPS')}</button><button type="button" onClick={()=>{setNoGps(null);setReason('');}} className="rounded-2xl bg-white px-5 text-sm font-semibold text-slate-600 ring-1 ring-slate-200">{text('Cancel','ยกเลิก')}</button></div>
    </div>}
-   {!back&&!next&&!adding&&<div className="mt-5 grid gap-2 border-t border-slate-100 pt-5">
+   {!back&&!next&&!adding&&!choice&&<div className="mt-5 grid gap-2 border-t border-slate-100 pt-5">
     <button type="button" onClick={()=>void ret()} className={primary}><Building2 className="h-5 w-5"/>{text("I'm back at the office",'กลับถึงออฟฟิศแล้ว')}</button>
     {trip.reopened&&<button type="button" onClick={()=>setNoGps({action:'return',forgot:true})} className={secondary}>{text('I came back but forgot to tap','กลับมาแล้วแต่ลืมกด')}</button>}
     <button type="button" onClick={()=>setAdding(true)} className={secondary}><Plus className="h-4 w-4"/>{text('Go to another client','ไปหาลูกค้าอีกราย')}</button>
@@ -339,11 +348,20 @@ function OpenTrip({trip,text,run,onForm}:{trip:TripDetail;text:T;run:Run;onForm:
  </>;
 }
 
+function RoutePicker({options,value,onChange,text}:{options:RouteOption[];value:number;onChange:(i:number)=>void;text:T}){
+ return <div className="grid gap-2" role="radiogroup">{options.map((o,i)=><button key={o.sig} type="button" role="radio" aria-checked={value===i} onClick={()=>onChange(i)} className={`flex items-center gap-3 rounded-2xl p-3 text-left ring-1 transition ${value===i?'bg-sky-50 ring-2 ring-sky-500':'bg-white ring-slate-200'}`}>
+  <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-full border-2 ${value===i?'border-sky-600 bg-sky-600 text-white':'border-slate-300'}`}>{value===i&&<Check className="h-3 w-3"/>}</span>
+  <span className="min-w-0 flex-1"><span className="block text-sm font-bold text-slate-900">{money(o.km)} {text('km','กม.')}</span>{o.via&&<span className="block truncate text-xs text-slate-500">{text('via','ผ่าน')} {o.via}</span>}</span>
+  {o.shortest&&<span className="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">{text('Shortest','สั้นสุด')}</span>}
+ </button>)}</div>;
+}
+
 type PastStop={client:ClientChoice;place:Place};
 function PastForm({state,text,run,onClose}:{state:TravelState;text:T;run:Run;onClose:()=>void}){
  const range=state.backdate!;
  const [date,setDate]=useState(range.to),[purpose,setPurpose]=useState<'deal'|'care'>('deal'),[mode,setMode]=useState<TravelMode>('car'),[note,setNote]=useState('');
  const [stops,setStops]=useState<PastStop[]>([]),[client,setClient]=useState<ClientChoice|null>(null),[place,setPlace]=useState<Place|null>(null),[pick,setPick]=useState(0);
+ const [roads,setRoads]=useState<{body:Record<string,unknown>;names:string[];legs:RouteOption[][];picks:number[]}|null>(null);
  const all=[...stops,...(client&&place?[{client,place}]:[])];
  const dateOk=!!date&&date>=range.from&&date<=range.to;
  const missing=!dateOk?text('Choose the trip date','เลือกวันที่เดินทาง'):!all.length?text('Choose the client and place','เลือกลูกค้าและสถานที่'):note.trim().length<5?text('Say why it is late','บอกเหตุผลที่เบิกย้อนหลัง'):'';
@@ -351,8 +369,19 @@ function PastForm({state,text,run,onClose}:{state:TravelState;text:T;run:Run;onC
  const send=()=>run(async()=>{
   const list=[];
   for(const x of all)list.push({clientName:x.client.name,dealRef:purpose==='deal'?await quoteFor(x.client):'',destLat:x.place.lat,destLng:x.place.lng,destLabel:x.place.label});
-  return travelAction('backdate',{date,purpose,mode,note:note.trim(),stops:list});
+  const body={date,purpose,mode,note:note.trim(),stops:list};
+  const s=await travelAction('backdate',body);
+  if(s.routeChoice?.legs?.length){const names=[text('Office','ออฟฟิศ'),...list.map(x=>x.clientName),text('Office','ออฟฟิศ')];setRoads({body,names,legs:s.routeChoice.legs.map(l=>l.options),picks:s.routeChoice.legs.map(()=>0)});}
+  return s;
  });
+ const saveRoads=()=>run(async()=>{const r=roads!;const s=await travelAction('backdate',{...r.body,routes:r.legs.map((l,i)=>l[r.picks[i]])});if(s.routeChoice?.legs?.length)setRoads({...r,legs:s.routeChoice.legs.map(l=>l.options),picks:s.routeChoice.legs.map(()=>0)});return s;});
+ if(roads)return <section className={card+' space-y-5'}>
+  <div className="flex items-start gap-3"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-sky-100 text-sky-700"><Navigation className="h-5 w-5"/></span><div className="flex-1"><h2 className="text-lg font-bold text-slate-900">{text('Which way did you drive?','คุณขับทางไหน')}</h2><p className="text-xs text-slate-500">{text('We pay the km of the route you pick.','จ่ายตามระยะของเส้นทางที่เลือก')}</p></div>
+   <button type="button" onClick={()=>setRoads(null)} aria-label={text('Back','กลับ')} className="grid h-9 w-9 place-items-center rounded-full bg-slate-100 text-slate-600"><ArrowLeft className="h-4 w-4"/></button></div>
+  {roads.legs.map((l,i)=><div key={i} className="space-y-2"><p className="truncate text-[13px] font-semibold text-slate-500">{roads.names[i]} → {roads.names[i+1]}</p>
+   <RoutePicker options={l} value={roads.picks[i]} onChange={n=>setRoads({...roads,picks:roads.picks.map((x,j)=>j===i?n:x)})} text={text}/></div>)}
+  <button type="button" onClick={()=>void saveRoads()} className={primary}>{text('Next: add evidence','ต่อไป: แนบหลักฐาน')}<ChevronRight className="h-5 w-5"/></button>
+ </section>;
  return <section className={card+' space-y-6'}>
   <div className="flex items-start gap-3"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-amber-100 text-amber-700"><History className="h-5 w-5"/></span><div className="flex-1"><h2 className="text-lg font-bold text-slate-900">{text('Past trip','เบิกย้อนหลัง')}</h2><p className="text-xs text-slate-500">{text('For a day you forgot. Accounting checks it.','สำหรับวันที่ลืมเบิก บัญชีจะตรวจ')}</p></div>
    <button type="button" onClick={onClose} aria-label={text('Close','ปิด')} className="grid h-9 w-9 place-items-center rounded-full bg-slate-100 text-slate-600"><X className="h-4 w-4"/></button></div>
@@ -411,7 +440,7 @@ function PastTrip({trip,text,run,language}:{trip:TripDetail;text:T;run:Run;langu
 
   <section className={card+' space-y-4'}>
    <div><h2 className="font-bold text-slate-900">{text('Route','เส้นทาง')}</h2><p className="text-xs text-slate-500">{text('By road from the office','ตามถนนจากออฟฟิศ')}</p></div>
-   <ol className="space-y-2">{rows.map(r=><li key={r.key} className="flex items-center gap-3 rounded-2xl bg-slate-50 p-3"><span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-sky-600 text-white">{r.key==='back'?<Building2 className="h-4 w-4"/>:<MapPin className="h-4 w-4"/>}</span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-slate-900">{r.title}</span>{r.sub&&<span className="block truncate text-xs text-slate-500">{r.sub}</span>}</span>{r.leg&&<span className="shrink-0 text-xs font-semibold text-sky-700">+{money(r.leg.km)} {text('km','กม.')}</span>}</li>)}</ol>
+   <ol className="space-y-2">{rows.map(r=><li key={r.key} className="flex items-center gap-3 rounded-2xl bg-slate-50 p-3"><span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-sky-600 text-white">{r.key==='back'?<Building2 className="h-4 w-4"/>:<MapPin className="h-4 w-4"/>}</span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-slate-900">{r.title}</span>{r.sub&&<span className="block truncate text-xs text-slate-500">{r.sub}</span>}</span>{r.leg&&<span className="shrink-0 text-right text-xs font-semibold text-sky-700">+{money(r.leg.km)} {text('km','กม.')}{r.leg.via&&<span className="block max-w-28 truncate font-normal text-slate-500">{text('via','ผ่าน')} {r.leg.via}</span>}</span>}</li>)}</ol>
    {trip.lateNote&&<div className="rounded-2xl bg-amber-50 p-3"><p className="text-xs font-bold text-amber-900">{text('Why late','เหตุผลที่เบิกย้อนหลัง')}</p><p className="mt-1 text-sm whitespace-pre-wrap text-amber-900/90">{trip.lateNote}</p></div>}
   </section>
 
