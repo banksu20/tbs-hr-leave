@@ -1,7 +1,7 @@
 import {Suspense,lazy,useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {useNavigate,useSearchParams} from 'react-router-dom';
 import {createPortal} from 'react-dom';
-import {AlertTriangle,ArrowLeft,Bike,BookOpen,Briefcase,Building2,Camera,Car,CarTaxiFront,Check,CheckCircle2,ChevronRight,Clock,ExternalLink,FileText,Flag,Home,ImagePlus,Link2,Loader2,MapPin,Navigation,Paperclip,Plus,Receipt,Search,ShieldCheck,Smartphone,Trash2,X,Landmark} from 'lucide-react';
+import {AlertTriangle,ArrowLeft,Bike,BookOpen,Briefcase,Building2,CalendarDays,History,Camera,Car,CarTaxiFront,Check,CheckCircle2,ChevronRight,Clock,ExternalLink,FileText,Flag,Home,ImagePlus,Link2,Loader2,MapPin,Navigation,Paperclip,Plus,Receipt,Search,ShieldCheck,Smartphone,Trash2,X,Landmark} from 'lucide-react';
 import {useLanguage} from '@/hooks/useLanguage';
 import {crmClients,crmQuotation,type CrmClient,currentPosition,findPlaces,loadTravel,money,prepareFile,readReceipt,receiptUrl,travelAction,TravelError,type Fix,type Place,type ReceiptKind,type ReceiptRead,type TravelState,type TripDetail,type TripReceipt,type TripStatus,type TripSummary,type TravelMode,flagLabel,tripDate,modeName,monthSummary,perKm,statusLabel} from '@/lib/travel';
 
@@ -96,6 +96,8 @@ function ClientPicker({text,deal,value,onChange,white}:{text:T;deal:boolean;valu
  </div>;
 }
 
+const modeTiles=(state:TravelState,text:T):[TravelMode,string,string,React.ReactNode][]=>[['car',text('My car','รถส่วนตัว'),text(`฿${money(state.settings.rate)}/km`,`฿${money(state.settings.rate)}/กม.`),<Car key="c" className="h-5 w-5"/>],...(state.settings.motorcycleRate?[['motorcycle',text('Motorcycle','มอเตอร์ไซค์'),text(`฿${money(state.settings.motorcycleRate)}/km`,`฿${money(state.settings.motorcycleRate)}/กม.`),<Bike key="m" className="h-5 w-5"/>] as [TravelMode,string,string,React.ReactNode]]:[]),['grab','Grab',text('By receipt','ตามใบเสร็จ'),<Smartphone key="g" className="h-5 w-5"/>],['taxi',text('Taxi','แท็กซี่'),text('By receipt','ตามใบเสร็จ'),<CarTaxiFront key="t" className="h-5 w-5"/>]];
+
 function StartForm({state,text,run}:{state:TravelState;text:T;run:Run}){
  const [client,setClient]=useState<ClientChoice|null>(null),[place,setPlace]=useState<Place|null>(null),[purpose,setPurpose]=useState<'deal'|'care'>('deal');
  const [mode,setMode]=useState<TravelMode>('car'),[appointment,setAppointment]=useState(''),[from,setFrom]=useState<'office'|'home'>('office');
@@ -113,7 +115,7 @@ function StartForm({state,text,run}:{state:TravelState;text:T;run:Run}){
   <div><span className={label}>{text('Purpose','วัตถุประสงค์')}</span><Segmented<'deal'|'care'> value={purpose} onChange={p=>{setPurpose(p);setClient(null);}} options={[['deal',text('Close a deal','ปิดดีล')],['care',text('Customer care','ดูแลลูกค้า')]]}/></div>
   <div><span className={label}>{text('Client','ลูกค้า')}</span><ClientPicker key={purpose} text={text} deal={purpose==='deal'} value={client} onChange={setClient}/></div>
   <div><span className={label}>{text('Where are you going?','ไปที่ไหน')}</span><PlacePicker text={text} value={place} onChange={setPlace}/></div>
-  <div><span className={label}>{text('Travel by','เดินทางโดย')}</span><Tiles<TravelMode> value={mode} onChange={setMode} options={[['car',text('My car','รถส่วนตัว'),text(`฿${money(state.settings.rate)}/km`,`฿${money(state.settings.rate)}/กม.`),<Car key="c" className="h-5 w-5"/>],...(state.settings.motorcycleRate?[['motorcycle',text('Motorcycle','มอเตอร์ไซค์'),text(`฿${money(state.settings.motorcycleRate)}/km`,`฿${money(state.settings.motorcycleRate)}/กม.`),<Bike key="m" className="h-5 w-5"/>] as [TravelMode,string,string,React.ReactNode]]:[]),['grab','Grab',text('By receipt','ตามใบเสร็จ'),<Smartphone key="g" className="h-5 w-5"/>],['taxi',text('Taxi','แท็กซี่'),text('By receipt','ตามใบเสร็จ'),<CarTaxiFront key="t" className="h-5 w-5"/>]]}/></div>
+  <div><span className={label}>{text('Travel by','เดินทางโดย')}</span><Tiles<TravelMode> value={mode} onChange={setMode} options={modeTiles(state,text)}/></div>
   <div><label className={label} htmlFor="travel-time">{text('Appointment time','เวลานัด')}</label>
    <div className="relative"><Clock className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-slate-400"/><input id="travel-time" type="time" value={appointment} onChange={e=>setAppointment(e.target.value)} className={input+' pl-10'}/></div></div>
   {homeOk&&<div><span className={label}>{text('Leaving from','ออกเดินทางจาก')}</span><Segmented<'office'|'home'> value={from} onChange={setFrom} options={[['office',text('Office','ออฟฟิศ'),<Building2 key="o" className="h-4 w-4"/>],['home',text('Home','บ้าน'),<Home key="h" className="h-4 w-4"/>]]}/>
@@ -337,6 +339,112 @@ function OpenTrip({trip,text,run,onForm}:{trip:TripDetail;text:T;run:Run;onForm:
  </>;
 }
 
+type PastStop={client:ClientChoice;place:Place};
+function PastForm({state,text,run,onClose}:{state:TravelState;text:T;run:Run;onClose:()=>void}){
+ const range=state.backdate!;
+ const [date,setDate]=useState(range.to),[purpose,setPurpose]=useState<'deal'|'care'>('deal'),[mode,setMode]=useState<TravelMode>('car'),[note,setNote]=useState('');
+ const [stops,setStops]=useState<PastStop[]>([]),[client,setClient]=useState<ClientChoice|null>(null),[place,setPlace]=useState<Place|null>(null),[pick,setPick]=useState(0);
+ const all=[...stops,...(client&&place?[{client,place}]:[])];
+ const dateOk=!!date&&date>=range.from&&date<=range.to;
+ const missing=!dateOk?text('Choose the trip date','เลือกวันที่เดินทาง'):!all.length?text('Choose the client and place','เลือกลูกค้าและสถานที่'):note.trim().length<5?text('Say why it is late','บอกเหตุผลที่เบิกย้อนหลัง'):'';
+ const addMore=()=>{if(client&&place){setStops(x=>[...x,{client,place}]);setClient(null);setPlace(null);setPick(n=>n+1);}};
+ const send=()=>run(async()=>{
+  const list=[];
+  for(const x of all)list.push({clientName:x.client.name,dealRef:purpose==='deal'?await quoteFor(x.client):'',destLat:x.place.lat,destLng:x.place.lng,destLabel:x.place.label});
+  return travelAction('backdate',{date,purpose,mode,note:note.trim(),stops:list});
+ });
+ return <section className={card+' space-y-6'}>
+  <div className="flex items-start gap-3"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-amber-100 text-amber-700"><History className="h-5 w-5"/></span><div className="flex-1"><h2 className="text-lg font-bold text-slate-900">{text('Past trip','เบิกย้อนหลัง')}</h2><p className="text-xs text-slate-500">{text('For a day you forgot. Accounting checks it.','สำหรับวันที่ลืมเบิก บัญชีจะตรวจ')}</p></div>
+   <button type="button" onClick={onClose} aria-label={text('Close','ปิด')} className="grid h-9 w-9 place-items-center rounded-full bg-slate-100 text-slate-600"><X className="h-4 w-4"/></button></div>
+  <div><label className={label} htmlFor="past-date">{text('Trip date','วันที่เดินทาง')}</label>
+   <div className="relative"><CalendarDays className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-slate-400"/><input id="past-date" type="date" value={date} min={range.from} max={range.to} onChange={e=>setDate(e.target.value)} className={input+' pl-10'}/></div>
+   <p className="mt-1.5 text-xs text-slate-400">{text('Last 30 days, not today.','ภายใน 30 วัน ไม่รวมวันนี้')}</p></div>
+  <div><span className={label}>{text('Purpose','วัตถุประสงค์')}</span><Segmented<'deal'|'care'> value={purpose} onChange={p=>{setPurpose(p);setStops([]);setClient(null);setPick(n=>n+1);}} options={[['deal',text('Close a deal','ปิดดีล')],['care',text('Customer care','ดูแลลูกค้า')]]}/></div>
+  <div className="space-y-3"><span className={label}>{text('Clients you visited','ลูกค้าที่ไปพบ')}</span>
+   {stops.map((x,i)=><div key={i} className="flex items-center gap-3 rounded-2xl bg-slate-50 p-3"><span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-sky-600 text-xs font-bold text-white">{i+1}</span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-slate-900">{x.client.name}</span><span className="block truncate text-xs text-slate-500">{x.place.label}</span></span><button type="button" onClick={()=>setStops(l=>l.filter((_,j)=>j!==i))} aria-label={text('Remove','ลบ')} className="rounded-full p-1.5 text-slate-400"><X className="h-4 w-4"/></button></div>)}
+   {stops.length+1<=10&&<div className="space-y-2.5">
+    {stops.length>0&&<p className="text-xs font-semibold text-slate-500">{text(`Client ${stops.length+1}`,`ลูกค้ารายที่ ${stops.length+1}`)}</p>}
+    <ClientPicker key={`${purpose}-${pick}`} text={text} deal={purpose==='deal'} value={client} onChange={setClient}/>
+    <PlacePicker key={`p-${pick}`} text={text} value={place} onChange={setPlace}/>
+    {client&&place&&stops.length+1<10&&<button type="button" onClick={addMore} className={secondary}><Plus className="h-4 w-4"/>{text('Add another client','เพิ่มลูกค้าอีกราย')}</button>}
+   </div>}
+  </div>
+  <div><span className={label}>{text('Travel by','เดินทางโดย')}</span><Tiles<TravelMode> value={mode} onChange={setMode} options={modeTiles(state,text)}/>
+   {perKm(mode)&&<p className="mt-2 text-xs text-slate-500">{text('Km by road: office → clients → office.','คิดระยะตามถนน: ออฟฟิศ → ลูกค้า → ออฟฟิศ')}</p>}</div>
+  <div><label className={label} htmlFor="past-note">{text('Why claim late?','ทำไมเบิกย้อนหลัง')}</label>
+   <textarea id="past-note" value={note} maxLength={1000} rows={3} onChange={e=>setNote(e.target.value)} placeholder={text('e.g. phone battery died. Paste any details here.','เช่น แบตมือถือหมด วางรายละเอียดได้ที่นี่')} className={input}/></div>
+  <div className="space-y-2"><button type="button" disabled={!!missing} onClick={()=>void send()} className={primary}>{text('Next: add evidence','ต่อไป: แนบหลักฐาน')}<ChevronRight className="h-5 w-5"/></button>
+   {missing&&<p className="text-center text-xs text-slate-400">{missing}</p>}</div>
+ </section>;
+}
+
+function EvidenceTile({trip,file,text,run}:{trip:TripDetail;file:{id:string;mime:string};text:T;run:Run}){
+ const [confirm,setConfirm]=useState(false);
+ return <div className="relative">
+  <Shot id={file.id} mime={file.mime} className="block aspect-[3/4] overflow-hidden rounded-2xl ring-1 ring-slate-200"/>
+  {confirm?<div className="absolute inset-x-1 bottom-1 flex gap-1"><button type="button" onClick={()=>void run(()=>travelAction('evidence-remove',{tripId:trip.id,evidenceId:file.id}))} className="flex-1 rounded-lg bg-rose-600 py-1.5 text-[11px] font-bold text-white">{text('Remove','ลบ')}</button><button type="button" onClick={()=>setConfirm(false)} className="rounded-lg bg-white px-2 text-[11px] font-semibold text-slate-600">{text('Keep','เก็บ')}</button></div>
+   :<button type="button" onClick={()=>setConfirm(true)} aria-label={text('Remove','ลบ')} className="absolute top-1.5 right-1.5 grid h-7 w-7 place-items-center rounded-full bg-white/90 text-slate-600 shadow-sm"><Trash2 className="h-3.5 w-3.5"/></button>}
+ </div>;
+}
+
+function PastTrip({trip,text,run,language}:{trip:TripDetail;text:T;run:Run;language:string}){
+ const ref=useRef<HTMLInputElement>(null);
+ const [busy,setBusy]=useState(false),[error,setError]=useState(''),[confirmCancel,setConfirmCancel]=useState(false);
+ const evidence=trip.evidence??[];
+ const add=async(f:File|undefined)=>{if(!f)return;setError('');setBusy(true);try{const p=await prepareFile(f);if(p.preview)URL.revokeObjectURL(p.preview);await run(()=>travelAction('evidence-add',{tripId:trip.id,mime:p.mime,content:p.content}));}catch(e){setError((e as Error).message);}finally{setBusy(false);if(ref.current)ref.current.value='';}};
+ const legTo=(kind:string,stopId?:number)=>{const p=trip.points.find(x=>x.kind===kind&&(stopId==null||x.stopId===stopId));return p?trip.legs.find(l=>l.to===p.id):undefined;};
+ const rows=[...trip.stops.map(s=>({key:`s${s.id}`,title:s.clientName,sub:s.label,leg:legTo('arrive',s.id)})),{key:'back',title:text('Office','ออฟฟิศ'),sub:'',leg:legTo('return_office')}];
+ return <>
+  {trip.reopened&&<p className="flex items-center gap-2 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm font-bold text-amber-900"><AlertTriangle className="h-4 w-4"/>{text('You are fixing this claim','คุณกำลังแก้ไขรายการนี้')}</p>}
+  <section className="overflow-hidden rounded-3xl bg-slate-900 text-white shadow-lg shadow-slate-900/20">
+   <div className="p-5">
+    <p className="flex items-center gap-2 text-xs font-bold tracking-wider text-amber-300 uppercase"><History className="h-3.5 w-3.5"/>{text('Past trip','เบิกย้อนหลัง')} · {tripDate(trip.date,language)}</p>
+    <p className="mt-2 text-4xl font-extrabold tracking-tight">฿{money(trip.total)}</p>
+    <p className="mt-1 text-sm text-slate-300">{trip.clients.join(' · ')}</p>
+   </div>
+   <dl className="grid grid-cols-3 divide-x divide-white/10 border-t border-white/10 text-center">
+    <div className="p-3"><dt className="text-[11px] text-slate-400">{text('Distance','ระยะทาง')}</dt><dd className="font-bold">{money(trip.km)} {text('km','กม.')}</dd></div>
+    <div className="p-3"><dt className="text-[11px] text-slate-400">{perKm(trip.mode)?text('Mileage','ค่าระยะทาง'):text('Travel by','เดินทางโดย')}</dt><dd className="font-bold">{perKm(trip.mode)?`฿${money(trip.kmAmount)}`:modeName(trip.mode,text)}</dd></div>
+    <div className="p-3"><dt className="text-[11px] text-slate-400">{text('Receipts','ใบเสร็จ')}</dt><dd className="font-bold">฿{money(trip.receiptAmount)}</dd></div>
+   </dl>
+  </section>
+
+  <section className={card+' space-y-4'}>
+   <div><h2 className="font-bold text-slate-900">{text('Route','เส้นทาง')}</h2><p className="text-xs text-slate-500">{text('By road from the office','ตามถนนจากออฟฟิศ')}</p></div>
+   <ol className="space-y-2">{rows.map(r=><li key={r.key} className="flex items-center gap-3 rounded-2xl bg-slate-50 p-3"><span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-sky-600 text-white">{r.key==='back'?<Building2 className="h-4 w-4"/>:<MapPin className="h-4 w-4"/>}</span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-slate-900">{r.title}</span>{r.sub&&<span className="block truncate text-xs text-slate-500">{r.sub}</span>}</span>{r.leg&&<span className="shrink-0 text-xs font-semibold text-sky-700">+{money(r.leg.km)} {text('km','กม.')}</span>}</li>)}</ol>
+   {trip.lateNote&&<div className="rounded-2xl bg-amber-50 p-3"><p className="text-xs font-bold text-amber-900">{text('Why late','เหตุผลที่เบิกย้อนหลัง')}</p><p className="mt-1 text-sm whitespace-pre-wrap text-amber-900/90">{trip.lateNote}</p></div>}
+  </section>
+
+  <section className={card}>
+   <div className="mb-3 flex items-baseline justify-between"><h2 className="font-bold text-slate-900">{text('Receipts','ใบเสร็จ')}</h2><span className="text-xs text-slate-500">{text('Tolls, parking, Grab, taxi','ทางด่วน จอดรถ Grab แท็กซี่')}</span></div>
+   {trip.mode==='grab'&&<GrabTip text={text}/>}
+   <div className="grid grid-cols-3 gap-2">
+    {trip.receipts.map(r=><ReceiptTile key={r.id} trip={trip} receipt={r} text={text} run={run}/>)}
+    <AddReceipt trip={trip} text={text} run={run}/>
+   </div>
+  </section>
+
+  <section className={card}>
+   <div className="mb-3"><h2 className="font-bold text-slate-900">{text('Other evidence','หลักฐานอื่น')}</h2><p className="text-xs text-slate-500">{text('Screenshots, maps, chats. Up to 5.','แคปหน้าจอ แผนที่ แชท ไม่เกิน 5 รูป')}</p></div>
+   <input ref={ref} type="file" accept="image/*,application/pdf" className="hidden" onChange={e=>void add(e.target.files?.[0])}/>
+   <div className="grid grid-cols-3 gap-2">
+    {evidence.map(f=><EvidenceTile key={f.id} trip={trip} file={f} text={text} run={run}/>)}
+    {evidence.length<5&&<button type="button" disabled={busy} onClick={()=>ref.current?.click()} className="flex aspect-[3/4] flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed border-amber-300 bg-amber-50/60 text-amber-700 disabled:opacity-50">{busy?<Loader2 className="h-5 w-5 animate-spin"/>:<Paperclip className="h-5 w-5"/>}<span className="text-xs font-bold">{text('Add file','เพิ่มไฟล์')}</span></button>}
+   </div>
+   {error&&<p className="mt-2 rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-700">{error}</p>}
+  </section>
+
+  <section className="space-y-3 pt-1">
+   <button type="button" onClick={()=>void run(()=>travelAction('submit',{tripId:trip.id}))} className="flex w-full items-center justify-between rounded-2xl bg-slate-900 px-5 py-4 text-white shadow-lg shadow-slate-900/20 transition active:scale-[.99]">
+    <span className="text-left"><span className="block text-[15px] font-bold">{text('Send for review','ส่งให้บัญชีตรวจ')}</span><span className="block text-xs opacity-75">{text('Accounting checks it before paying.','บัญชีตรวจก่อนจ่าย')}</span></span>
+    <span className="text-xl font-extrabold">฿{money(trip.total)}</span></button>
+   <p className="text-center text-xs text-slate-400">{text('Not sent by 7:00 tomorrow? It goes as it is.','ถ้าไม่ส่งภายใน 7 โมงพรุ่งนี้ ระบบจะส่งให้ตามนี้')}</p>
+   {confirmCancel?<div className="flex gap-2 rounded-2xl bg-rose-50 p-2"><button type="button" onClick={()=>void run(()=>travelAction('cancel',{tripId:trip.id}))} className="flex-1 rounded-xl bg-rose-600 py-3 text-sm font-bold text-white">{text('Yes, cancel it','ยืนยันยกเลิก')}</button><button type="button" onClick={()=>setConfirmCancel(false)} className="rounded-xl bg-white px-5 text-sm font-semibold text-slate-700">{text('Keep','ไม่ยกเลิก')}</button></div>
+    :<button type="button" onClick={()=>setConfirmCancel(true)} className="w-full py-2 text-sm font-semibold text-slate-400">{text('Cancel this claim','ยกเลิกรายการนี้')}</button>}
+  </section>
+ </>;
+}
+
 function Guide({state,text,onClose}:{state:TravelState|null;text:T;onClose:()=>void}){
  const rate=money(Number(state?.settings.rate??7)),radius=state?.settings.radius??200,cutoff=state?.settings.homeCutoff??'10:00';
  const steps:[React.ReactNode,string,string][]=[
@@ -347,7 +455,7 @@ function Guide({state,text,onClose}:{state:TravelState|null;text:T;onClose:()=>v
   [<CheckCircle2 key="c" className="h-4 w-4"/>,text('Finish and claim','จบทริปและเบิก'),text('Finish and claim. Paper receipts within 7 days.','จบทริปและเบิก ส่งใบจริงใน 7 วัน')],
  ];
  const bike=state?.settings.motorcycleRate?money(Number(state.settings.motorcycleRate)):'';
- const rules=[text(`Own car: ฿${rate} per km by road.${bike?` Motorcycle: ฿${bike} per km.`:''} Grab, taxi, tolls and parking: by receipt.`,`รถส่วนตัว: กม.ละ ${rate} บาท ตามระยะทางถนน${bike?` มอเตอร์ไซค์: กม.ละ ${bike} บาท`:''} Grab แท็กซี่ ทางด่วน และที่จอดรถ: เบิกตามใบเสร็จ`),text('No GPS? Check in without it and say why.','ไม่มี GPS? เช็กอินได้ แค่บอกเหตุผล'),text('Made a mistake? Edit it under Recent claims.','ส่งผิด? แก้ได้ในรายการเบิกล่าสุด'),text('Unusual trips are checked before payment.','ทริปผิดปกติจะถูกตรวจก่อนจ่าย'),text('A trip left open closes by itself at midnight.','ทริปที่ไม่ได้ปิด ระบบจะปิดเองตอนเที่ยงคืน'),text('We’ll tell you in LINE when it’s done.','แจ้งผลทาง LINE')];
+ const rules=[text(`Own car: ฿${rate} per km by road.${bike?` Motorcycle: ฿${bike} per km.`:''} Grab, taxi, tolls and parking: by receipt.`,`รถส่วนตัว: กม.ละ ${rate} บาท ตามระยะทางถนน${bike?` มอเตอร์ไซค์: กม.ละ ${bike} บาท`:''} Grab แท็กซี่ ทางด่วน และที่จอดรถ: เบิกตามใบเสร็จ`),text('No GPS? Check in without it and say why.','ไม่มี GPS? เช็กอินได้ แค่บอกเหตุผล'),text('Made a mistake? Edit it under Recent claims.','ส่งผิด? แก้ได้ในรายการเบิกล่าสุด'),...(state?.backdate?.allowed?[text('Forgot a trip? Claim it within 30 days.','ลืมเบิก? เบิกย้อนหลังได้ภายใน 30 วัน')]:[]),text('Unusual trips are checked before payment.','ทริปผิดปกติจะถูกตรวจก่อนจ่าย'),text('A trip left open closes by itself at midnight.','ทริปที่ไม่ได้ปิด ระบบจะปิดเองตอนเที่ยงคืน'),text('We’ll tell you in LINE when it’s done.','แจ้งผลทาง LINE')];
  return <div role="dialog" aria-modal="true" aria-label={text('How travel claims work','วิธีเบิกค่าเดินทาง')} className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 backdrop-blur-[2px] sm:items-center" onClick={onClose}>
   <div className="max-h-[88dvh] w-full max-w-lg overflow-y-auto rounded-t-[2rem] bg-white p-5 pb-8 shadow-2xl sm:rounded-[2rem]" onClick={e=>e.stopPropagation()}>
    <div className="mb-4 flex items-start justify-between gap-3"><div><p className="text-xs font-semibold text-sky-700">{text('Travel claims','เบิกค่าเดินทาง')}</p><h2 className="text-xl font-extrabold text-slate-900">{text('How it works','วิธีใช้')}</h2></div><button type="button" onClick={onClose} aria-label={text('Close','ปิด')} className="grid h-9 w-9 place-items-center rounded-full bg-slate-100 text-slate-600"><X className="h-4 w-4"/></button></div>
@@ -384,7 +492,7 @@ export default function TravelClaims(){
  const navigate=useNavigate();
  const {language}=useLanguage();const th=language==='th';
  const text:T=useCallback((en,thai)=>th?thai:en,[th]);
- const [state,setState]=useState<TravelState|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[done,setDone]=useState<TripSummary|null>(null),[guide,setGuide]=useState(false),[editPayee,setEditPayee]=useState(false);
+ const [state,setState]=useState<TravelState|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[done,setDone]=useState<TripSummary|null>(null),[guide,setGuide]=useState(false),[editPayee,setEditPayee]=useState(false),[past,setPast]=useState(false);
  const [params,setParams]=useSearchParams();
  const fixId=Number(params.get('fix'))||0;
  const setFix=(tripId:number)=>setParams(tripId?{fix:String(tripId)}:{},{replace:true});
@@ -400,6 +508,7 @@ export default function TravelClaims(){
   catch(e){const err=e as TravelError;if(err.state)setState(err.state);if(!err.distanceM){setError(err.message);return;}const m=Math.round(err.distanceM),far=m>=1000,client=/client/i.test(err.message);setError(text(`${client?'You are not at the client yet.':'You are not at the office yet.'} (${far?`${money(Math.round(m/100)/10)} km`:`${m} m`} away)`,`${client?'ยังไม่ถึงที่ลูกค้า':'ยังไม่ถึงออฟฟิศ'} (ห่าง ${far?`${money(Math.round(m/100)/10)} กม.`:`${m} ม.`})`));}
   finally{setBusy(false);}
  },[text]);
+ useEffect(()=>{if(state?.trip)setPast(false);},[state?.trip]);
  const month=useMemo(()=>monthSummary(state?.recent??[]),[state]);
  const day=(d:string)=>new Date(d+'T12:00:00+07:00');
  return <main className="min-h-dvh bg-slate-50 pb-12">
@@ -436,15 +545,16 @@ export default function TravelClaims(){
     {!state.trip&&fixing?.canFix&&<button type="button" className={primary} onClick={()=>void run(async()=>{const s=await travelAction('reopen',{tripId:fixId});setDone(null);setFix(0);return s;})}>{text('Edit this claim','แก้ไขรายการนี้')}</button>}
     <button type="button" className={secondary} onClick={()=>setFix(0)}>{!state.trip&&fixing?.canFix?text('No changes needed','ไม่ต้องแก้ไข'):text('Close','ปิด')}</button>
    </section>}
-   {state?.eligible&&state.configured&&(state.trip?<OpenTrip key={state.trip.id} trip={state.trip} text={text} run={run} onForm={()=>setForm(state.trip!.id)}/>:!state.payee||editPayee?<PayeeForm state={state} text={text} run={run} onDone={state.payee?()=>setEditPayee(false):undefined}/>:<StartForm state={state} text={text} run={run}/>)}
+   {state?.eligible&&state.configured&&state.backdate?.allowed&&state.payee&&!editPayee&&!state.trip&&!past&&<button type="button" onClick={()=>{setPast(true);setDone(null);window.scrollTo({top:0,behavior:'smooth'});}} className="flex w-full items-center gap-3 rounded-2xl bg-white px-4 py-3 text-left text-sm shadow-sm"><History className="h-4 w-4 text-amber-600"/><span className="min-w-0 flex-1"><span className="block font-semibold text-slate-800">{text('Forgot to claim a trip?','ลืมเบิกทริป?')}</span><span className="block text-xs text-slate-500">{text('Claim a past day','เบิกย้อนหลัง')}</span></span><ChevronRight className="h-4 w-4 text-slate-300"/></button>}
+   {state?.eligible&&state.configured&&(state.trip?state.trip.backdated?<PastTrip key={state.trip.id} trip={state.trip} text={text} run={run} language={language}/>:<OpenTrip key={state.trip.id} trip={state.trip} text={text} run={run} onForm={()=>setForm(state.trip!.id)}/>:!state.payee||editPayee?<PayeeForm state={state} text={text} run={run} onDone={state.payee?()=>setEditPayee(false):undefined}/>:past&&state.backdate?.allowed?<PastForm state={state} text={text} run={run} onClose={()=>setPast(false)}/>:<StartForm state={state} text={text} run={run}/>)}
    {state?.payee&&!editPayee&&!state.trip&&<button type="button" onClick={()=>setEditPayee(true)} className="flex w-full items-center gap-3 rounded-2xl bg-white px-4 py-3 text-left text-sm shadow-sm"><Landmark className="h-4 w-4 text-slate-400"/><span className="min-w-0 flex-1 truncate text-slate-600">{text('Paid to','รับเงินเข้า')} {text(bankEn(state.payee.bank),state.payee.bank)} ••••{state.payee.account.slice(-4)}</span><span className="font-semibold text-sky-700">{text('Edit','แก้ไข')}</span></button>}
    {!!state?.recent.length&&<section className={card}>
     <h2 className="mb-3 font-bold text-slate-900">{text('Recent claims','รายการเบิกล่าสุด')}</h2>
     <ul className="space-y-2">{state.recent.map(t=><li key={t.id} className="flex items-center gap-3 rounded-2xl bg-slate-50 p-3">
      <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-white text-center leading-none shadow-sm"><span><span className="block text-lg font-extrabold text-slate-900">{day(t.date).getDate()}</span><span className="block text-[10px] font-semibold text-slate-500 uppercase">{day(t.date).toLocaleDateString(th?'th-TH':'en-GB',{month:'short',timeZone:'Asia/Bangkok'})}</span></span></span>
      <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-slate-900">{t.clients.join(', ')}</span>
-      <span className="mt-1 flex flex-wrap items-center gap-1.5"><span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${statusTone[t.status]}`}>{statusLabel(t.status,text)}</span><span className="text-[11px] text-slate-500">{money(t.km)} {text('km','กม.')}</span>{t.originalsWaiting>0&&<span className="text-[11px] font-medium text-amber-700">· {text('paper due','ค้างใบเสร็จ')}</span>}</span>
-      {t.status==='flagged'&&t.flags.length>0&&<span className="mt-1 flex items-center gap-1 text-[11px] text-amber-700"><Flag className="h-3 w-3"/>{t.flags.map(f=>flagLabel(f,text)).join(', ')}</span>}
+      <span className="mt-1 flex flex-wrap items-center gap-1.5"><span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${statusTone[t.status]}`}>{statusLabel(t.status,text)}</span>{t.backdated&&<span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800">{text('Past trip','ย้อนหลัง')}</span>}<span className="text-[11px] text-slate-500">{money(t.km)} {text('km','กม.')}</span>{t.originalsWaiting>0&&<span className="text-[11px] font-medium text-amber-700">· {text('paper due','ค้างใบเสร็จ')}</span>}</span>
+      {t.status==='flagged'&&t.flags.some(f=>f!=='backdated')&&<span className="mt-1 flex items-center gap-1 text-[11px] text-amber-700"><Flag className="h-3 w-3"/>{t.flags.filter(f=>f!=='backdated').map(f=>flagLabel(f,text)).join(', ')}</span>}
       <span className="mt-1 flex flex-wrap gap-x-4"><button type="button" onClick={()=>setForm(t.id)} className="py-1 text-xs font-semibold text-sky-700">{text('See the form','ดูใบขอเบิก')}</button>{t.canFix&&!state.trip&&t.id!==fixId&&<button type="button" onClick={()=>{setFix(t.id);window.scrollTo({top:0,behavior:'smooth'});}} className="py-1 text-xs font-semibold text-sky-700">{text('Edit or add evidence','แก้ไขหรือเพิ่มหลักฐาน')}</button>}</span></span>
      <span className="text-base font-extrabold text-slate-900">฿{money(t.total)}</span></li>)}</ul>
    </section>}
