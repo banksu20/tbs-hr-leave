@@ -74,17 +74,19 @@ export async function routeKm(from:{lat:number;lng:number},to:{lat:number;lng:nu
  return Math.round(m/10)/100;
 }
 
-export interface RouteOption {km:number;via:string}
+export interface RouteOption {km:number;via:string;line?:string}
+const lineOk=(v:unknown)=>typeof v==='string'&&v.length>0&&v.length<=20000&&/^[\x3f-\x7e]+$/.test(v)?v:'';
 export async function routeOptions(from:{lat:number;lng:number},to:{lat:number;lng:number}):Promise<RouteOption[]>{
- const out=await maps<{meters?:number|null;routes?:{meters?:number|null;via?:string|null}[]}>({op:'route',from,to,alternatives:true});
- const raw=Array.isArray(out.routes)&&out.routes.length?out.routes:[{meters:out.meters,via:''}];
+ const out=await maps<{meters?:number|null;polyline?:string|null;routes?:{meters?:number|null;via?:string|null;line?:string|null}[]}>({op:'route',from,to,alternatives:true});
+ const raw=Array.isArray(out.routes)&&out.routes.length?out.routes:[{meters:out.meters,via:'',line:out.polyline}];
  const list:RouteOption[]=[];
  for(const r of raw){
   const m=Number(r?.meters);
   if(r?.meters==null||!Number.isFinite(m)||m<0)continue;
   const km=Math.round(m/10)/100;
   if(list.some(x=>x.km===km))continue;
-  list.push({km,via:String(r.via??'').replace(/\s+/g,' ').trim().slice(0,120)});
+  const line=lineOk(r.line);
+  list.push({km,via:String(r.via??'').replace(/\s+/g,' ').trim().slice(0,120),...(line?{line}:{})});
  }
  return list.sort((a,b)=>a.km-b.km).slice(0,3);
 }

@@ -11,7 +11,7 @@ export interface TripSummary {id:number;date:string;purpose:'deal'|'care';dealRe
 export interface TripDetail extends TripSummary {stops:TripStop[];points:TripPoint[];legs:TripLeg[];receipts:TripReceipt[];evidence?:{id:string;mime:string;createdAt:string}[]}
 export interface Payee {nameTh:string;nameEn:string;position:string;idNo:string;bank:string;account:string;updatedAt?:string}
 export interface TravelState {payee?:Payee|null;eligible:boolean;configured:boolean;settings:{officeLat:number|null;officeLng:number|null;radius:number;rate:number;motorcycleRate?:number|null;homeCutoff:string};trip:TripDetail|null;recent:TripSummary[];submitted?:TripSummary;backdate?:{allowed:boolean;from:string;to:string};routeChoice?:{options?:RouteOption[];legs?:{options:RouteOption[]}[]}}
-export interface RouteOption {km:number;via:string;shortestKm:number;shortest:boolean;sig:string}
+export interface RouteOption {km:number;via:string;shortestKm:number;shortest:boolean;sig:string;line?:string}
 export interface Place {lat:number;lng:number;label:string}
 export interface ReceiptRead {amount:number|null;date:string|null;kind:ReceiptKind|null;time:string|null;isReceipt:boolean|null;merchant:string|null;ref:string|null}
 export class TravelError extends Error {constructor(message:string,public status:number,public state?:TravelState,public distanceM?:number){super(message);}}

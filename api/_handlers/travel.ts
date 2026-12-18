@@ -41,7 +41,7 @@ const metres=(a:{lat:number;lng:number},b:{lat:number;lng:number})=>{const r=Mat
 type LL={lat:number;lng:number};type Pick=z.infer<typeof pick>;
 const ll=(p:LL)=>`${Number(p.lat).toFixed(6)},${Number(p.lng).toFixed(6)}`;
 const routeSig=(key:string,from:LL,to:LL,km:number,via:string,shortestKm:number)=>createHmac('sha256',webhookSecret()??'').update(['route',key,ll(from),ll(to),km.toFixed(2),via,shortestKm.toFixed(2)].join('|')).digest('hex');
-const signOptions=(key:string,from:LL,to:LL,list:RouteOption[])=>{const shortestKm=list[0]?.km??0;return list.map(o=>({km:o.km,via:o.via,shortestKm,shortest:o.km===shortestKm,sig:routeSig(key,from,to,o.km,o.via,shortestKm)}));};
+const signOptions=(key:string,from:LL,to:LL,list:RouteOption[])=>{const shortestKm=list[0]?.km??0;return list.map(o=>({km:o.km,via:o.via,shortestKm,shortest:o.km===shortestKm,sig:routeSig(key,from,to,o.km,o.via,shortestKm),...(o.line?{line:o.line}:{})}));};
 const pickOk=(key:string,from:LL,to:LL,p:Pick|undefined)=>{if(!p||!webhookSecret()||p.shortestKm>p.km)return false;const a=Buffer.from(routeSig(key,from,to,p.km,p.via,p.shortestKm)),b=Buffer.from(p.sig);return a.length===b.length&&timingSafeEqual(a,b);};
 const perKm=(mode:unknown)=>mode==='car'||mode==='motorcycle';
 const one=(r:unknown)=>(Array.isArray(r)?r[0]:r) as State|undefined;

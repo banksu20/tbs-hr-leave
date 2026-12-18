@@ -7,6 +7,8 @@ import {crmClients,crmQuotation,type CrmClient,currentPosition,findPlaces,loadTr
 
 import type {T} from '@/lib/travel';
 import {KBANK,accountText,bankEn} from '@/lib/banks';
+import {mapsReady} from '@/lib/routeLine';
+const RouteMap=lazy(()=>import('@/components/RouteMap'));
 type Run=(fn:()=>Promise<TravelState>)=>Promise<void>;
 const ReimbursementForm=lazy(()=>import('@/components/ceo/ReimbursementForm'));
 const card='rounded-3xl border border-slate-100 bg-white p-5 shadow-md shadow-slate-200/60';
@@ -369,11 +371,13 @@ function OpenTrip({trip,text,run,onForm}:{trip:TripDetail;text:T;run:Run;onForm:
 }
 
 function RoutePicker({options,value,onChange,text}:{options:RouteOption[];value:number;onChange:(i:number)=>void;text:T}){
- return <div className="grid gap-2" role="radiogroup">{options.map((o,i)=><button key={o.sig} type="button" role="radio" aria-checked={value===i} onClick={()=>onChange(i)} className={`flex items-center gap-3 rounded-2xl p-3 text-left ring-1 transition ${value===i?'bg-sky-50 ring-2 ring-sky-500':'bg-white ring-slate-200'}`}>
+ const map=mapsReady()&&options.some(o=>o.line);
+ return <div className="space-y-2">{map&&<Suspense fallback={<div className="h-56 animate-pulse rounded-2xl bg-slate-100"/>}><RouteMap lines={options.map(o=>o.line)} value={value} onChange={onChange}/></Suspense>}
+ <div className="grid gap-2" role="radiogroup">{options.map((o,i)=><button key={o.sig} type="button" role="radio" aria-checked={value===i} onClick={()=>onChange(i)} className={`flex items-center gap-3 rounded-2xl p-3 text-left ring-1 transition ${value===i?'bg-sky-50 ring-2 ring-sky-500':'bg-white ring-slate-200'}`}>
   <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-full border-2 ${value===i?'border-sky-600 bg-sky-600 text-white':'border-slate-300'}`}>{value===i&&<Check className="h-3 w-3"/>}</span>
   <span className="min-w-0 flex-1"><span className="block text-sm font-bold text-slate-900">{money(o.km)} {text('km','กม.')}</span>{o.via&&<span className="block truncate text-xs text-slate-500">{text('via','ผ่าน')} {o.via}</span>}</span>
   {o.shortest&&<span className="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">{text('Shortest','สั้นสุด')}</span>}
- </button>)}</div>;
+ </button>)}</div></div>;
 }
 
 type PastStop={client:ClientChoice;place:Place|null};

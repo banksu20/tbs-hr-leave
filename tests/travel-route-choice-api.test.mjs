@@ -131,3 +131,12 @@ test('a past grab trip can skip the place, a past car trip cannot',async()=>{
  r=await send({...body,mode:'car'});
  assert.equal(r.status,422);assert.deepEqual(calls,['travel-state']);
 });
+
+test('road shapes reach the app but are not part of the signed pick',async()=>{
+ state=trip('car');lists=[[{km:11.05,via:'Rama 4',line:'_p~iF~ps|U'},{km:12.6,via:'Sukhumvit'}]];
+ let r=await send(arrive);
+ const o=r.body.routeChoice.options;
+ assert.equal(o[0].line,'_p~iF~ps|U');assert.equal(o[1].line,undefined);
+ r=await send({...arrive,route:o[0]});
+ assert.deepEqual(calls,['travel-state','travel-arrive']);assert.equal(last.km,11.05);assert.equal(last.route.line,undefined);
+});

@@ -58,7 +58,12 @@ test('route options ask for alternatives, shortest first, and fall back to one r
  assert.deepEqual(await routeOptions({lat:13.7,lng:100.5},{lat:13.8,lng:100.6}),[{km:11.05,via:'Rama 4'},{km:12.6,via:'Sukhumvit'},{km:14.2,via:'Expressway'}]);
  assert.deepEqual(sent[0].body,{op:'route',from:{lat:13.7,lng:100.5},to:{lat:13.8,lng:100.6},alternatives:true});
  reply=()=>({ok:true,json:async()=>({meters:9000,polyline:'abc'})});
- assert.deepEqual(await routeOptions({lat:13.7,lng:100.5},{lat:13.8,lng:100.6}),[{km:9,via:''}]);
+ assert.deepEqual(await routeOptions({lat:13.7,lng:100.5},{lat:13.8,lng:100.6}),[{km:9,via:'',line:'abc'}]);
  reply=()=>({ok:true,json:async()=>({meters:null})});
  assert.deepEqual(await routeOptions({lat:13.7,lng:100.5},{lat:13.8,lng:100.6}),[]);
+});
+
+test('route options keep each road shape for the map and drop broken ones',async()=>{
+ reply=()=>({ok:true,json:async()=>({meters:14200,routes:[{meters:14200,via:'A',line:'_p~iF~ps|U'},{meters:11050,via:'B',line:'bad line with spaces'},{meters:12600,via:'C'}]})});
+ assert.deepEqual(await routeOptions({lat:13.7,lng:100.5},{lat:13.8,lng:100.6}),[{km:11.05,via:'B'},{km:12.6,via:'C'},{km:14.2,via:'A',line:'_p~iF~ps|U'}]);
 });
