@@ -7,7 +7,7 @@ import {crmClients,crmQuotation,type CrmClient,currentPosition,findPlaces,loadTr
 
 import type {T} from '@/lib/travel';
 import {KBANK,accountText,bankEn} from '@/lib/banks';
-import {mapsReady} from '@/lib/routeLine';
+import {mapsReady,setMapKey} from '@/lib/routeLine';
 const RouteMap=lazy(()=>import('@/components/RouteMap'));
 type Run=(fn:()=>Promise<TravelState>)=>Promise<void>;
 const ReimbursementForm=lazy(()=>import('@/components/ceo/ReimbursementForm'));
@@ -556,7 +556,7 @@ export default function TravelClaims(){
  const fixing=fixId?state?.recent.find(t=>t.id===fixId):undefined;
  const closeGuide=()=>{setGuide(false);try{localStorage.setItem('tbs_travel_guide_seen','1');}catch{setGuide(false);}};
  useEffect(()=>{if(!state?.eligible||state.trip||state.recent.length)return;let seen=false;try{seen=localStorage.getItem('tbs_travel_guide_seen')==='1';}catch{seen=true;}if(!seen)setGuide(true);},[state]);
- useEffect(()=>{let active=true;loadTravel().then(s=>{if(active)setState(s);}).catch(e=>{if(active)setError((e as Error).message);});return()=>{active=false;};},[]);
+ useEffect(()=>{let active=true;loadTravel().then(s=>{setMapKey(s.settings?.mapKey);if(active)setState(s);}).catch(e=>{if(active)setError((e as Error).message);});return()=>{active=false;};},[]);
  const run=useCallback(async(fn:()=>Promise<TravelState>)=>{
   setBusy(true);setError('');
   try{const s=await fn();setState(s);if(s.submitted)setDone(s.submitted);}

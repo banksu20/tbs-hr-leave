@@ -2,7 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';import {PGl
 const db=new PGlite();const q=async(s,p=[])=>(await db.query(s,p)).rows;
 await db.exec(readFileSync('tests/employee-cancellation.test.mjs','utf8').match(/await db.exec\(`([\s\S]*?)`\);/)[1]);
 const files=JSON.parse(readFileSync('tests/leave-policy.test.mjs','utf8').match(/const files=(\[.*?\]);/s)[1].replaceAll("'",'"'));
-const later=readdirSync('n8n/sql').filter(f=>/^(0(4[3-9]|[5-9]\d)|1[01]\d|120|122|130|131|137|138|139|140|141|142)_/.test(f)).sort().map(f=>f.replace('.sql',''));
+const later=readdirSync('n8n/sql').filter(f=>/^(0(4[3-9]|[5-9]\d)|1[01]\d|120|122|130|131|137|138|139|140|141|142|143)_/.test(f)).sort().map(f=>f.replace('.sql',''));
 for(const f of [...files,...later])await db.exec(readFileSync('n8n/sql/'+f+'.sql','utf8'));
 const S='U'+'8'.repeat(32);
 const go=async(operation,payload)=>(await q('SELECT tbs_cancellation($1,$2::jsonb) r',[operation,JSON.stringify({accountId:S,...payload})]))[0].r;
@@ -57,7 +57,7 @@ test('a past trip records each chosen route, and the shortest pick is not marked
 });
 
 test('the migration can run again',async()=>{
- for(const f of ['138_route_choice','139_past_trip_routes','140_route_at_start','141_place_optional_for_fares','142_past_fares_without_place'])await db.exec(readFileSync('n8n/sql/'+f+'.sql','utf8'));
+ for(const f of ['138_route_choice','139_past_trip_routes','140_route_at_start','141_place_optional_for_fares','142_past_fares_without_place','143_road_map_key'])await db.exec(readFileSync('n8n/sql/'+f+'.sql','utf8'));
  assert.equal((await q("SELECT count(*)::int n FROM pg_proc WHERE proname='tbs_trip_json_before_routes'"))[0].n,1);
  assert.equal((await go('travel-state',{})).ok,true);
 });
@@ -66,7 +66,7 @@ test('live order: 138 went in before 137, and 139 keeps past-trip routes',async(
  const db2=new PGlite();const q2=async(x,p=[])=>(await db2.query(x,p)).rows;
  await db2.exec(readFileSync('tests/employee-cancellation.test.mjs','utf8').match(/await db.exec\(`([\s\S]*?)`\);/)[1]);
  const early=readdirSync('n8n/sql').filter(f=>/^(0(4[3-9]|[5-9]\d)|1[01]\d|120|122|130|131)_/.test(f)).sort().map(f=>f.replace('.sql',''));
- for(const f of [...files,...early,'138_route_choice','137_backdated_trips','139_past_trip_routes','139_past_trip_routes','140_route_at_start','141_place_optional_for_fares','142_past_fares_without_place'])await db2.exec(readFileSync('n8n/sql/'+f+'.sql','utf8'));
+ for(const f of [...files,...early,'138_route_choice','137_backdated_trips','139_past_trip_routes','139_past_trip_routes','140_route_at_start','141_place_optional_for_fares','142_past_fares_without_place','143_road_map_key'])await db2.exec(readFileSync('n8n/sql/'+f+'.sql','utf8'));
  const go2=async(operation,payload)=>(await q2('SELECT tbs_cancellation($1,$2::jsonb) r',[operation,JSON.stringify({accountId:S,...payload})]))[0].r;
  await q2("INSERT INTO tbs_employees(user_id,first_name,last_name,nickname,department,status,employment_type) VALUES($1,'Golf','Test','Golf','SEM','active','employee')",[S]);
  await q2("INSERT INTO tbs_travel_access(user_id,allowed) VALUES($1,true)",[S]);
@@ -130,4 +130,14 @@ test('a past grab trip does not need the place, a past car trip does',async()=>{
  const f=(await q('SELECT tbs_trip_flags(t) f FROM tbs_trips t WHERE id=$1',[s.trip.id]))[0].f;
  assert.equal(f.includes('fare_high'),false);assert.equal(f.includes('backdated'),true);
  await go('travel-cancel',{tripId:s.trip.id});
+});
+
+test('the road map key reaches the app only once HR saves one',async()=>{
+ let s=await go('travel-state',{});
+ assert.equal(s.ok,true);assert.equal('mapKey' in s.settings,false);
+ await assert.rejects(q("UPDATE tbs_travel_settings SET map_key='bad key!' WHERE singleton"));
+ await q("UPDATE tbs_travel_settings SET map_key='Abc_def-123456789012345' WHERE singleton");
+ s=await go('travel-state',{});
+ assert.equal(s.settings.mapKey,'Abc_def-123456789012345');assert.equal(typeof s.settings.officeLat,'number');
+ await q("UPDATE tbs_travel_settings SET map_key=NULL WHERE singleton");
 });

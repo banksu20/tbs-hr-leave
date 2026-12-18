@@ -1,4 +1,7 @@
-export const mapsReady=()=>!!import.meta.env.VITE_GOOGLE_MAPS_KEY||import.meta.env.DEV;
+let key=(import.meta.env.VITE_GOOGLE_MAPS_KEY as string|undefined)||'';
+export const setMapKey=(k:unknown)=>{if(typeof k==='string'&&/^[A-Za-z0-9_-]{20,100}$/.test(k))key=k;};
+export const mapKey=()=>key;
+export const mapsReady=()=>!!key||import.meta.env.DEV;
 
 export function decodeLine(s:string){
  const out:{lat:number;lng:number}[]=[];let i=0,lat=0,lng=0;

@@ -1,8 +1,7 @@
 /// <reference types="google.maps" />
 import {useEffect,useMemo,useRef,useState} from 'react';
-import {decodeLine} from '@/lib/routeLine';
+import {decodeLine,mapKey} from '@/lib/routeLine';
 
-const KEY=import.meta.env.VITE_GOOGLE_MAPS_KEY as string|undefined;
 let loading:Promise<void>|null=null;
 function loadMaps(){
  if(window.google?.maps)return Promise.resolve();
@@ -10,6 +9,7 @@ function loadMaps(){
   const cb='__tbsMapsReady';
   (window as unknown as Record<string,()=>void>)[cb]=()=>ok();
   const s=document.createElement('script');
+  const KEY=mapKey();
   s.src=`https://maps.googleapis.com/maps/api/js?${KEY?`key=${encodeURIComponent(KEY)}&`:''}v=weekly&language=th&region=TH&callback=${cb}`;
   s.async=true;s.onerror=()=>{loading=null;fail(new Error('maps'));};
   document.head.appendChild(s);
