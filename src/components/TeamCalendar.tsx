@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { Loader2, ChevronLeft, ChevronRight, Users } from "lucide-react";
 import { useLanguage } from "@/hooks/useLanguage";
 import { loadCompanyHolidays, savedCompanyHolidays } from "@/lib/companyHolidays";
-import { loadTeamMonth, prefetchTeamMonths, savedTeamMonth, teamDepartments, type TeamLeave } from "@/lib/teamCalendar";
+import { loadTeamMonth, prefetchTeamMonths, savedTeamMonth, seesEveryone, teamDepartments, type TeamLeave } from "@/lib/teamCalendar";
 interface Holiday {date:string;name:string;localName:string;}
 
 interface CalendarProps {
@@ -38,7 +38,7 @@ export default function TeamCalendar({ department, userId }: CalendarProps) {
   const cleanDept = department?.trim();
   const isTechTeam = cleanDept === "Web Developer" || cleanDept === "UX/UI Designer";
   const isCreativeTeam = userId === Boom_userId && (cleanDept === "Graphic" || cleanDept === "Content");
-  const displayDept = isTechTeam ? "DEV & UX/UI" : isCreativeTeam ? "Graphic & Content" : cleanDept;
+  const displayDept = seesEveryone(userId) ? (th ? "ทุกคน" : "Everyone") : isTechTeam ? "DEV & UX/UI" : isCreativeTeam ? "Graphic & Content" : cleanDept;
 
   const departmentsKey = teamDepartments(department, userId).join('|');
   useEffect(() => {

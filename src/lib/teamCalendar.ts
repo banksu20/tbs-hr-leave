@@ -6,8 +6,12 @@ export type TeamMonth = Record<string, TeamLeave[]>;
 const FRESH_MS = 60 * 1000;
 const requests = new Map<string, { at: number; request: Promise<TeamMonth> }>();
 const CREATIVE_LEAD = "Uc229f2377a2b8839adab478d92c0c26f";
+const EVERYONE_VIEWER = "Uf20f36eac46e64eb83eb913b95e25da7";
+
+export const seesEveryone = (userId?: string | null) => userId === EVERYONE_VIEWER;
 
 export function teamDepartments(department: string, userId?: string): string[] {
+  if (seesEveryone(userId)) return ["*"];
   const dept = department?.trim() || "";
   if (dept === "Web Developer" || dept === "UX/UI Designer") return ["Web Developer", "UX/UI Designer"];
   if (userId === CREATIVE_LEAD && (dept === "Graphic" || dept === "Content")) return ["Graphic", "Content"];

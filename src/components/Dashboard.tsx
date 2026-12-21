@@ -16,7 +16,7 @@ import { useLeaveQuota } from "@/hooks/useLeaveQuota";
 import tbsLogo from "@/image/TBS-Logo.png";
 import { useLanguage } from "@/hooks/useLanguage";
 import TeamCalendar from "./TeamCalendar";
-import { loadTeamMonth, savedTeamMonth, teamDepartments } from "@/lib/teamCalendar";
+import { loadTeamMonth, savedTeamMonth, seesEveryone, teamDepartments } from "@/lib/teamCalendar";
 import { loadHolidaysFrom, savedHolidaysFrom, type CompanyHoliday } from "@/lib/companyHolidays";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 
@@ -112,6 +112,7 @@ const Dashboard = ({ employeePreview = false, profile, registration }: { employe
   const isTechTeam = cleanDept === "Web Developer" || cleanDept === "UX/UI Designer";
   const isCreativeTeam = userId === Boom_userId && (cleanDept === "Graphic" || cleanDept === "Content");
   const displayDeptName = isTechTeam ? "DEV & UX/UI" : isCreativeTeam ? "Graphic & Content" : cleanDept;
+  const calendarName = seesEveryone(userId) ? (th ? "ทุกคน" : "Everyone") : displayDeptName;
   const isCeo = !employeePreview && (userId === (import.meta.env.VITE_CEO_USER_ID || "Uc229f2377a2b8839adab478d92c0c26f") || import.meta.env.DEV);
 
   const { full: fullName, nick } = splitName(registeredName);
@@ -213,7 +214,7 @@ const Dashboard = ({ employeePreview = false, profile, registration }: { employe
     const day = new Date(nextHoliday.date + 'T12:00:00+07:00').toLocaleDateString(th ? 'th-TH' : 'en-GB', { day: 'numeric', month: 'short', timeZone: 'Asia/Bangkok' });
     return th ? `ถัดไป ${day} · ${when}` : `Next: ${day} · ${when}`;
   })();
-  const teamLine = offToday === null ? (displayDeptName || (th ? 'ทีมของคุณ' : 'Your team')) : offToday === 0 ? (th ? 'วันนี้ไม่มีใครลา' : 'Everyone’s in today') : (th ? `วันนี้ลา ${offToday} คน` : `${offToday} off today`);
+  const teamLine = offToday === null ? (calendarName || (th ? 'ทีมของคุณ' : 'Your team')) : offToday === 0 ? (th ? 'วันนี้ไม่มีใครลา' : 'Everyone’s in today') : (th ? `วันนี้ลา ${offToday} คน` : `${offToday} off today`);
 
   const balances = [
     { key: 'sick' as const, label: th ? 'ลาป่วย' : 'Sick', Icon: Thermometer, remaining: sickRemaining, total: sickTotal },
@@ -281,7 +282,7 @@ const Dashboard = ({ employeePreview = false, profile, registration }: { employe
           const holidayName = nextHoliday ? (th ? nextHoliday.localName || nextHoliday.name : nextHoliday.name) : '';
           const cards: { key: string; Icon: ComponentType<{ className?: string }>; title: string; big: string; unit: string; sub: string; theme: string; chip: string; mark: string; solid?: boolean; badge?: number; live?: boolean; onClick: () => void }[] = [
             { key: 'holidays', Icon: CalendarDays, title: th ? 'วันหยุดบริษัท' : 'Holidays', big: holidayDays === null ? '—' : holidayDays === 0 ? (th ? 'วันนี้' : 'Today') : String(holidayDays), unit: holidayDays ? (th ? 'วัน' : holidayDays === 1 ? 'day to go' : 'days to go') : '', sub: nextHoliday ? `${holidayDate} · ${holidayName}` : holidayLine, theme: 'bg-linear-to-br/srgb from-emerald-50 via-white to-teal-50 ring-emerald-100', chip: 'bg-emerald-500 text-white shadow-emerald-500/30', mark: 'text-emerald-500', onClick: () => setShowHolidaysModal(true) },
-            { key: 'team', Icon: Users, title: th ? 'ปฏิทินทีม' : 'Team', big: offToday === null ? '—' : String(offToday), unit: th ? 'คนลาวันนี้' : 'off today', sub: offToday === 0 ? (th ? 'ทุกคนมาทำงาน' : 'Everyone’s in') : displayDeptName || (th ? 'ทีมของคุณ' : 'Your team'), theme: 'bg-linear-to-br/srgb from-indigo-50 via-white to-violet-50 ring-indigo-100', chip: 'bg-indigo-500 text-white shadow-indigo-500/30', mark: 'text-indigo-500', onClick: () => setShowTeamCalendar(true) },
+            { key: 'team', Icon: Users, title: th ? 'ปฏิทินทีม' : 'Team', big: offToday === null ? '—' : String(offToday), unit: th ? 'คนลาวันนี้' : 'off today', sub: offToday === 0 ? (th ? 'ทุกคนมาทำงาน' : 'Everyone’s in') : calendarName || (th ? 'ทีมของคุณ' : 'Your team'), theme: 'bg-linear-to-br/srgb from-indigo-50 via-white to-violet-50 ring-indigo-100', chip: 'bg-indigo-500 text-white shadow-indigo-500/30', mark: 'text-indigo-500', onClick: () => setShowTeamCalendar(true) },
             { key: 'sops', Icon: FileCheck2, title: th ? 'ระเบียบบริษัท' : 'SOPs', big: sopPending ? String(sopPending) : '✓', unit: sopPending ? (th ? 'รอยอมรับ' : 'to accept') : (th ? 'อ่านครบแล้ว' : 'all read'), sub: th ? 'วิธีทำงานและกติกา' : 'How we work', theme: sopPending ? 'bg-linear-to-br/srgb from-amber-50 via-white to-orange-50 ring-amber-200' : 'bg-linear-to-br/srgb from-cyan-50 via-white to-sky-50 ring-cyan-100', chip: sopPending ? 'bg-amber-500 text-white shadow-amber-500/30' : 'bg-cyan-500 text-white shadow-cyan-500/30', mark: sopPending ? 'text-amber-500' : 'text-cyan-500', onClick: () => navigate('/sops') },
             ...(attendance ? [{ key: 'clock', Icon: Clock3, title: th ? 'ลงเวลาทำงาน' : 'Clock in', big: attendance.open ? clock(attendance.open) : '--:--', unit: attendance.open ? (th ? 'เข้างาน' : 'in') : '', sub: attendance.open ? (th ? 'กำลังทำงาน' : 'Working now') : attendance.workToday ? (th ? 'แตะเพื่อลงเวลาเข้า' : 'Tap to clock in') : (th ? 'วันเข้าออฟฟิศ' : 'Office day'), theme: 'bg-linear-to-br/srgb from-emerald-500 to-teal-600 ring-emerald-600', chip: 'bg-white/20 text-white', mark: 'text-white', solid: true, live: !!attendance.open, onClick: () => navigate('/attendance') }] : []),
             ...(voice ? [{ key: 'voice', Icon: MessageCircleHeart, title: th ? 'เสียงของคุณ' : 'Your voice', big: String(voice.replies || voice.surveys || 0), unit: voice.replies ? (th ? 'คำตอบใหม่' : voice.replies > 1 ? 'new replies' : 'new reply') : voice.surveys ? (th ? 'แบบสอบถาม' : voice.surveys > 1 ? 'surveys' : 'survey') : (th ? 'เรื่องใหม่' : 'new'), sub: th ? 'ส่งความเห็นถึง HR' : 'Talk to HR', theme: 'bg-linear-to-br/srgb from-violet-500 to-fuchsia-500 ring-violet-600', chip: 'bg-white/20 text-white', mark: 'text-white', solid: true, onClick: () => navigate('/voice') }] : []),

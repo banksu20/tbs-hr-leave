@@ -3,6 +3,7 @@ import {headerValue,json} from '../_lib/http.js';
 import {verifyLineIdentity} from '../_lib/lineIdentity.js';
 import {n8nGet,n8nPost} from '../_lib/n8nClient.js';
 
+const everyoneViewer='Uf20f36eac46e64eb83eb913b95e25da7';
 const actions=new Set(['check-user','get-quota','get-leave-history','get-team-calendar']);
 export default async function handler(req:VercelRequest,res:VercelResponse){
  res.setHeader('Cache-Control','no-store');
@@ -24,7 +25,8 @@ export default async function handler(req:VercelRequest,res:VercelResponse){
    const allowed=['Web Developer','UX/UI Designer'].includes(own)?['Web Developer','UX/UI Designer']:
     accountId==='Uc229f2377a2b8839adab478d92c0c26f'&&['Graphic','Content'].includes(own)?['Graphic','Content']:[own];
    const department=req.query.department??own;
-   if(typeof department!=='string'||!department||!allowed.includes(department))return json(res,403,{error:'This department is not in your team.'});
+   const everyone=department==='*';
+   if(typeof department!=='string'||!department||(everyone?accountId!==everyoneViewer:!allowed.includes(department)))return json(res,403,{error:'This department is not in your team.'});
    params.department=department;params.year=String(year);params.month=String(month);
   }
   const data=await n8nGet(action,params);
