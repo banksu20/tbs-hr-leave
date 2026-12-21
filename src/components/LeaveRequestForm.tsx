@@ -16,7 +16,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
 import { Calendar as CalendarComponent } from "@/components/ui/calendar";
 import { Loader2, Calendar as CalendarIcon, User, FileText, ArrowLeft, AlertTriangle, Clock, Check, Paperclip, Upload, Send, Thermometer, Palmtree, CalendarDays, GraduationCap } from "lucide-react";
-import { exceedsBalance, type LeavePolicy } from "@/lib/leavePolicy";
+import { exceedsBalance, unsetLeaveYear, type LeavePolicy } from "@/lib/leavePolicy";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/hooks/useLanguage";
 
@@ -109,6 +109,7 @@ const LeaveRequestForm = ({ userId, userName, department, initialLeaveType, pict
   );
 
   const isOverQuota = exceedsBalance(policy, formData.leaveType);
+  const unsetYear = unsetLeaveYear(policy, formData.leaveType);
   const deadlinePassed = !!policy?.deadline && clock>=Date.parse(policy.deadline);
   const isAnnual=['annual','vacation'].includes(formData.leaveType);
   const canEmergency=!selfRecorded && (['sick','personal'].includes(formData.leaveType) || (isAnnual && deadlinePassed));
@@ -321,6 +322,7 @@ const LeaveRequestForm = ({ userId, userName, department, initialLeaveType, pict
     : policyError ? (language==='th'?'ตรวจสอบสิทธิ์ลาไม่สำเร็จ กดลองอีกครั้งด้านบน':'Your allowance could not be checked. Tap Retry above.')
     : !policyReady ? ''
     : formData.leaveType==='university'&&!evidence.length ? (language==='th'?'แนบหลักฐานก่อนส่งคำขอ':'Attach supporting evidence before submitting.')
+    : unsetYear ? (language==='th'?`ยังไม่เปิดสิทธิ์ลาปี ${unsetYear} กรุณาเอาวันที่ในปี ${unsetYear} ออก หรือติดต่อฝ่ายบุคคล`:`${unsetYear} leave isn’t set up yet. Remove ${unsetYear} dates or contact HR.`)
     : isOverQuota ? (language==='th'?'คำขอนี้เกินสิทธิ์ลาคงเหลือ':'This request is more than your remaining leave.')
     : late ? (exceptionSelected ? (language==='th'?'กรอกเหตุผลก่อนส่งคำขอ':'Enter your reason before submitting.') : (language==='th'?'เลยกำหนดส่งคำขอแล้ว ดูตัวเลือกด้านบน':'The request deadline has passed. See the option above.'))
     : '';
@@ -640,7 +642,7 @@ const LeaveRequestForm = ({ userId, userName, department, initialLeaveType, pict
               : ({sick:'Sick leave',personal:'Personal leave',vacation:'Annual leave',annual:'Annual leave',university:'University activity'}[formData.leaveType])}</p>
             {policy.unlimited ? <p>{thai?'ไม่จำกัดวันลา':'No leave limit'}</p> : policy.balances.map(b=><div key={b.year} className="rounded-2xl bg-slate-50 p-3 text-slate-700 space-y-2">
               <p className="text-xs text-slate-500">{policy.isIntern ? (thai?'สิทธิ์ตลอดการฝึกงาน':'Whole internship allowance') : b.year}</p>
-              {!b.known ? <p>{thai?'ยังไม่กำหนดสิทธิ์ลา กรุณาติดต่อฝ่ายบุคคล':'Allowance is not configured. Contact HR.'}</p> : b.unlimited ? <p>{thai?'ไม่มีโควตาวันลา ต้องแนบหลักฐานและได้รับอนุมัติ':'No fixed allowance. Evidence and approval are required.'}</p> : <>
+              {!b.known ? <p>{thai?`ยังไม่เปิดสิทธิ์ลาปี ${b.year}`:`${b.year} leave isn’t set up yet.`}</p> : b.unlimited ? <p>{thai?'ไม่มีโควตาวันลา ต้องแนบหลักฐานและได้รับอนุมัติ':'No fixed allowance. Evidence and approval are required.'}</p> : <>
                 <div className="flex flex-wrap justify-between gap-2 font-semibold">
                   <span>{thai?`คงเหลือ ${b.available} วัน`:`${b.available} days remaining`}</span>
                   <span className={tone.text}>{thai?`คำขอนี้ ${b.requested} วัน`:`This request: ${b.requested} ${b.requested===1?'day':'days'}`}</span>

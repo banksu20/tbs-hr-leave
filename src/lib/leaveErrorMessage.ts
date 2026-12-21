@@ -6,6 +6,7 @@ export function leaveErrorMessage(message: string, language: 'en'|'th'): string 
   [/request deadline has passed/i,'The deadline has passed. Choose later dates, or explain an emergency for sick/personal leave or a late annual request.','เลยกำหนดส่งคำขอแล้ว กรุณาเลือกวันใหม่ หรือระบุเหตุฉุกเฉินสำหรับลาป่วย/ลากิจ หรือเหตุผลที่ขอลาพักร้อนหลังเวลาที่กำหนด'],
   [/configure your internship dates/i,'HR needs to set your internship dates before you can request leave.','ฝ่ายบุคคลต้องกำหนดวันเริ่มและสิ้นสุดการฝึกงานก่อนจึงจะขอลาได้'],
   [/insufficient .*leave|not enough leave/i,'There are not enough days remaining for this leave type. Pending requests also reserve days.','วันลาคงเหลือของประเภทนี้ไม่เพียงพอ โดยคำขอที่รออนุมัติจะกันสิทธิ์ไว้ด้วย'],
+  [/allowance is not configured for \d{4}/i,'Leave for that year isn’t set up yet. Contact HR.','ยังไม่เปิดสิทธิ์ลาของปีนั้น กรุณาติดต่อฝ่ายบุคคล'],
   [/please enter a reason/i,'Please enter a reason for this leave request.','กรุณาระบุเหตุผลสำหรับคำขอลานี้'],
   [/past dates|past date/i,'You cannot request leave for past dates.','ไม่สามารถขอลาย้อนหลังได้'],
   [/please .*LINE|failed to initialize LINE/i,'Please reopen this form through LINE and sign in again.','กรุณาเปิดแบบฟอร์มผ่าน LINE และเข้าสู่ระบบอีกครั้ง'],

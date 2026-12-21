@@ -3,3 +3,7 @@ export interface LeavePolicy {ok:boolean;isIntern?:boolean;unlimited:boolean;bal
 export function exceedsBalance(policy:LeavePolicy|null,type:string):boolean {
  return !!policy&&!policy.unlimited&&(type!=='sick'||policy.isIntern)&&policy.balances.some(b=>!b.allowed);
 }
+export function unsetLeaveYear(policy:LeavePolicy|null,type:string):number|null {
+ if(!policy||policy.isIntern||!exceedsBalance(policy,type))return null;
+ return policy.balances.find(b=>!b.known&&!b.allowed)?.year??null;
+}
