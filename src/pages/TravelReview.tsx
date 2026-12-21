@@ -85,7 +85,7 @@ export default function TravelReview(){
       <div className="min-w-0 flex-1 pt-1.5">
        {leg&&<p className="-mt-1 mb-1 inline-flex flex-wrap items-center gap-1 rounded-full bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-sky-700">+{money(leg.km)} {text('km','กม.')}{perKm(trip.mode)?` · ฿${money(leg.amount)}`:''}</p>}
        <div className="flex items-baseline justify-between gap-2"><p className="font-semibold text-slate-900">{pointName(id)}</p>{at&&<span className="shrink-0 text-xs text-slate-400">{time(at)}</span>}</div>
-       {pt?.manualReason&&<p className="mt-1 rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs text-amber-900"><span className="font-semibold">{text('Checked in without GPS','เช็กอินโดยไม่มี GPS')}</span> · {pt.manualReason}</p>}
+       {pt?.manualReason&&<p className="mt-1 rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs text-amber-900"><span className="font-semibold">{pt.accuracy!=null?text('Checked in far from the pin','เช็กอินห่างจากหมุด'):text('Checked in without GPS','เช็กอินโดยไม่มี GPS')}</span> · {pt.manualReason}</p>}
        {leg?.capped&&<p className="text-xs text-amber-700">{text(`Capped at office distance (actual ${money(leg.routeKm)} km)`,`จำกัดเท่าระยะจากออฟฟิศ (จริง ${money(leg.routeKm)} กม.)`)}</p>}
       </div></li>;})}</ol>:<p className="text-sm text-slate-500">{text('No distance recorded.','ไม่มีระยะทาง')}</p>}
     </section>

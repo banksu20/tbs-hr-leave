@@ -40,3 +40,20 @@ test('receipt reads are signed so the app cannot fake them',async()=>{
  await send(base);
  assert.equal(reads,1);assert.equal(lastPayload.readRef,'TX-1');
 });
+
+test('a wrong pin can be passed with a reason, using the real position and not the planned km',async()=>{
+ const spot={lat:client.lat+0.03,lng:client.lng};
+ const body={action:'arrive',tripId:7,stopId:3,prevPointId:1,...spot,accuracy:20,farReason:'The map pin is wrong'};
+ const plan=state.trip.stops[0];Object.assign(plan,{planKm:99,planVia:'Old road',planShortestKm:99});
+ let r=await send(body);
+ assert.equal(r.status,200);assert.equal(routes,1);assert.equal(lastPayload.km,5);assert.equal(lastPayload.lat,spot.lat);
+ assert.equal(lastPayload.accuracy,20);assert.equal(lastPayload.manualReason,'The map pin is wrong');assert.equal(lastPayload.farReason,undefined);
+ r=await send({...body,...client});
+ assert.equal(r.status,200);assert.equal(lastPayload.manualReason,undefined);assert.equal(lastPayload.km,99);
+ r=await send({...body,farReason:'no'});
+ assert.equal(r.status,422);
+ state.trip.reopened=true;
+ r=await send(body);
+ assert.equal(r.status,422);assert.ok(r.body.distanceM>1000);
+ delete state.trip.reopened;delete plan.planKm;delete plan.planVia;delete plan.planShortestKm;
+});

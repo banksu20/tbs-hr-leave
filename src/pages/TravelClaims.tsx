@@ -6,6 +6,7 @@ import {useLanguage} from '@/hooks/useLanguage';
 import {crmClients,crmQuotation,type CrmClient,currentPosition,findPlaces,loadTravel,money,prepareFile,readReceipt,receiptUrl,travelAction,TravelError,type Fix,type Place,type ReceiptKind,type ReceiptRead,type RouteOption,type TravelState,type TripDetail,type TripReceipt,type TripStatus,type TripSummary,type TravelMode,flagLabel,tripDate,modeName,monthSummary,perKm,statusLabel} from '@/lib/travel';
 
 import type {T} from '@/lib/travel';
+import {errorText} from '@/lib/travelErrors';
 import {KBANK,accountText,bankEn} from '@/lib/banks';
 import {mapsReady,setMapKey} from '@/lib/routeLine';
 const RouteMap=lazy(()=>import('@/components/RouteMap'));
@@ -51,7 +52,7 @@ function PlacePicker({text,value,onChange}:{text:T;value:Place|null;onChange:(p:
   </div>
   {way==='link'&&!error&&!(query.trim()&&!isLink)&&<p className="flex flex-wrap items-center gap-x-1 text-xs text-slate-500">{text('Open the place in Google Maps, tap Share, then Copy link.','เปิดสถานที่ใน Google Maps กด แชร์ แล้ว คัดลอกลิงก์')}<a href="https://maps.google.com" target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 font-semibold text-sky-700">{text('Open Google Maps','เปิด Google Maps')}<ExternalLink className="h-3 w-3"/></a></p>}
   {way==='link'&&query.trim()&&!isLink&&<p className="rounded-xl bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">{text('This is not a link. Use Search for names and addresses.','นี่ไม่ใช่ลิงก์ ใช้ ค้นหา สำหรับชื่อหรือที่อยู่')}</p>}
-  {error&&<p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">{error}</p>}
+  {error&&<p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">{errorText(error,text)}</p>}
   {places?.length===0&&<p className="rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-600">{way==='link'?text('No place found in this link. Try Search.','ไม่พบสถานที่ในลิงก์นี้ ลอง ค้นหา'):text('No place found. Try the full address or a Google Maps link.','ไม่พบสถานที่ ลองพิมพ์ที่อยู่เต็ม หรือใช้ลิงก์ Google Maps')}</p>}
   {places&&places.length>1&&<div className="overflow-hidden rounded-2xl border border-slate-200"><p className="bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-500">{text('Choose the right place','เลือกสถานที่ที่ถูกต้อง')}</p>
    <ul className="divide-y divide-slate-100">{places.map(p=><li key={`${p.lat},${p.lng}`}><button type="button" onClick={()=>onChange(p)} className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm hover:bg-sky-50"><MapPin className="h-4 w-4 shrink-0 text-sky-600"/><span className="flex-1">{p.label}</span><ChevronRight className="h-4 w-4 text-slate-300"/></button></li>)}</ul></div>}
@@ -70,7 +71,7 @@ function ClientPicker({text,deal,value,onChange,white}:{text:T;deal:boolean;valu
  const typed=(n:string,r:string)=>{setName(n);setRef(r);onChange(n.trim()?{name:n.trim(),quote:deal&&r.trim()?r.trim():null}:null);};
  const field=input+(white?' bg-white':'');
  if(manual)return <div className="space-y-2">
-  {error&&<p className="rounded-xl bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">{error}</p>}
+  {error&&<p className="rounded-xl bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">{errorText(error,text)}</p>}
   <div className="relative"><Briefcase className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-slate-400"/><input value={name} maxLength={160} onChange={e=>typed(e.target.value,ref)} aria-label={text('Client','ลูกค้า')} placeholder={text('Company or contact name','ชื่อบริษัทหรือผู้ติดต่อ')} className={field+' pl-10'}/></div>
   {deal&&<input value={ref} maxLength={120} onChange={e=>typed(name,e.target.value)} aria-label={text('Quotation no. (optional)','เลขใบเสนอราคา (ไม่บังคับ)')} placeholder={text('Quotation no. (optional)','เลขใบเสนอราคา (ไม่บังคับ)')} className={field}/>}
  </div>;
@@ -84,7 +85,7 @@ function ClientPicker({text,deal,value,onChange,white}:{text:T;deal:boolean;valu
  const q=query.trim();
  return <div className="space-y-2.5">
   <div className="relative"><Search className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-slate-400"/><input value={query} maxLength={80} onChange={e=>setQuery(e.target.value)} aria-label={text('Search my CRM clients','ค้นหาลูกค้าของฉันใน CRM')} placeholder={text('Search my CRM clients','ค้นหาลูกค้าของฉันใน CRM')} className={field+' pr-10 pl-10'}/>{busy&&<Loader2 className="absolute top-1/2 right-4 h-4 w-4 -translate-y-1/2 animate-spin text-slate-400"/>}</div>
-  {error&&<p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">{error}</p>}
+  {error&&<p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">{errorText(error,text)}</p>}
   {list&&<div className="overflow-hidden rounded-2xl border border-slate-200 bg-white"><ul className="max-h-80 divide-y divide-slate-100 overflow-y-auto">
    {list.map(c=><li key={`${c.leadId??'q'}-${clientTitle(c)}-${c.quotations[0]?.number??''}`} className="px-4 py-3">
     {deal?<><p className="text-sm font-semibold text-slate-900">{clientTitle(c)}{c.company&&c.name&&c.company!==c.name&&<span className="font-normal text-slate-500"> · {c.name}</span>}</p>
@@ -153,6 +154,7 @@ function AddReceipt({trip,text,run}:{trip:TripDetail;text:T;run:Run}){
  const warnings=[
   got?.isReceipt===false&&text("This doesn't look like a receipt. If you save it, accounting will check the trip.",'รูปนี้ดูไม่ใช่ใบเสร็จ ถ้าบันทึก ฝ่ายบัญชีจะตรวจทริปนี้'),
   got?.date&&got.date!==trip.date&&text(`Dated ${got.date}, not the trip day.`,`ลงวันที่ ${got.date} ไม่ใช่วันเดินทาง`),
+  got?.amount!=null&&value>0&&Math.abs(got.amount-value)>=0.005&&text(`Photo reads ฿${money(got.amount)}. Accounting will check.`,`รูปอ่านได้ ฿${money(got.amount)} บัญชีจะตรวจ`),
   wrongType(kind)&&text('Doesn’t match how you travelled.','ไม่ตรงกับวิธีเดินทาง'),
  ].filter(Boolean) as string[];
  const twin=trip.receipts.find(r=>r.kind===kind&&Math.abs(Number(r.amount)-value)<0.005);
@@ -168,7 +170,7 @@ function AddReceipt({trip,text,run}:{trip:TripDetail;text:T;run:Run}){
     <span className="mx-3 border-t border-dashed border-sky-200"/>
     <button type="button" onClick={()=>library.current?.click()} className="flex flex-1 flex-col items-center justify-center gap-1 transition active:bg-sky-100"><ImagePlus className="h-5 w-5"/><span className="text-xs font-bold">{text('Photos','เลือกรูป')}</span></button>
    </div>)}
-  {error&&<p className="col-span-full rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-700">{error}</p>}
+  {error&&<p className="col-span-full rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-700">{errorText(error,text)}</p>}
   {file&&<div className="col-span-full space-y-3 rounded-2xl bg-slate-50 p-3">
    <div className="flex gap-3">{file.preview?<img src={file.preview} alt="" className="h-28 w-20 rounded-xl object-cover shadow-sm"/>:<span className="grid h-28 w-20 place-items-center rounded-xl bg-white text-xs font-bold text-slate-500">PDF</span>}
     <div className="min-w-0 flex-1 space-y-2">
@@ -244,19 +246,21 @@ function ReceiptSheet({trip,receipt,text,run,onClose}:{trip:TripDetail;receipt:T
    </div>
    <input ref={ref} type="file" accept="image/*,application/pdf" className="hidden" onChange={e=>void add(e.target.files?.[0])}/>
    <p className="mt-3 rounded-2xl bg-emerald-50 p-3 text-xs text-emerald-900">{text('Proof for this payment. Doesn’t add money.','หลักฐานการจ่ายนี้ ไม่เพิ่มยอดเงิน')}</p>
-   {error&&<p className="mt-2 rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-700">{error}</p>}
+   {error&&<p className="mt-2 rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-700">{errorText(error,text)}</p>}
    {confirm?<div className="mt-3 flex gap-2"><button type="button" onClick={()=>void run(()=>travelAction('receipt-remove',{tripId:trip.id,receiptId:receipt.id})).then(onClose)} className="flex-1 rounded-2xl bg-rose-600 py-3 text-sm font-bold text-white">{text('Remove receipt','ลบใบเสร็จ')}</button><button type="button" onClick={()=>setConfirm(false)} className="rounded-2xl bg-slate-100 px-5 text-sm font-semibold text-slate-700">{text('Keep','เก็บไว้')}</button></div>
     :<button type="button" onClick={()=>setConfirm(true)} className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-2xl py-2.5 text-sm font-semibold text-rose-600"><Trash2 className="h-4 w-4"/>{text('Remove this receipt','ลบใบเสร็จนี้')}</button>}
   </div>
  </div>;
 }
 
-type Node={key:string;title:string;sub?:string;icon:React.ReactNode;state:'done'|'next'|'todo';at?:string;leg?:{km:number;amount:number;capped:boolean;via?:string|null};plan?:{km:number;via?:string|null};stopId?:number;manual?:boolean};
+type Node={key:string;title:string;sub?:string;icon:React.ReactNode;state:'done'|'next'|'todo';at?:string;leg?:{km:number;amount:number;capped:boolean;via?:string|null};plan?:{km:number;via?:string|null};stopId?:number;manual?:'far'|'nogps'};
 
 function OpenTrip({trip,text,run,onForm}:{trip:TripDetail;text:T;run:Run;onForm:()=>void}){
  const [adding,setAdding]=useState(false),[client,setClient]=useState<ClientChoice|null>(null),[place,setPlace]=useState<Place|null>(null),[confirmCancel,setConfirmCancel]=useState(false);
- const [noGps,setNoGps]=useState<{action:'arrive'|'return';stopId?:number;forgot?:boolean}|null>(null),[reason,setReason]=useState('');
+ const [noGps,setNoGps]=useState<{action:'arrive'|'return';stopId?:number;forgot?:boolean;far?:Fix}|null>(null),[reason,setReason]=useState('');
  const [choice,setChoice]=useState<{action:'arrive'|'return';body:Record<string,unknown>;options:RouteOption[];pick:number}|null>(null);
+ const helpRef=useRef<HTMLDivElement>(null);
+ useEffect(()=>{if(noGps)helpRef.current?.scrollIntoView({block:'center',behavior:'smooth'});},[noGps]);
  const last=trip.points[trip.points.length-1];
  const back=last?.kind==='return_office';
  const next=back?undefined:trip.stops.find(s=>!s.arrivedAt);
@@ -267,7 +271,8 @@ function OpenTrip({trip,text,run,onForm}:{trip:TripDetail;text:T;run:Run;onForm:
  };
  const locate=async(target:{action:'arrive'|'return';stopId?:number})=>{try{return await currentPosition();}catch(e){setNoGps(target);throw e;}};
  const checkIn=async(action:'arrive'|'return',body:Record<string,unknown>)=>{const s=await travelAction(action,body);if(s.routeChoice?.options?.length)setChoice({action,body,options:s.routeChoice.options,pick:0});return s;};
- const arrive=(stopId:number)=>run(async()=>{const p=await locate({action:'arrive',stopId});return gpsCheck(p,()=>checkIn('arrive',{tripId:trip.id,stopId,prevPointId:last.id,...p}));});
+ const arrive=(stopId:number)=>run(async()=>{const p=await locate({action:'arrive',stopId});return gpsCheck(p,()=>checkIn('arrive',{tripId:trip.id,stopId,prevPointId:last.id,...p}).then(s=>{setNoGps(null);setReason('');return s;}).catch(e=>{if((e as TravelError).distanceM)setNoGps({action:'arrive',stopId,far:p});throw e;}));});
+ const checkInHere=()=>run(async()=>{const s=await checkIn('arrive',{tripId:trip.id,stopId:noGps!.stopId,prevPointId:last.id,...noGps!.far,farReason:reason.trim()});setNoGps(null);setReason('');return s;});
  const ret=()=>run(async()=>{const p=await locate({action:'return'});return gpsCheck(p,()=>checkIn('return',{tripId:trip.id,prevPointId:last.id,...p}));});
  const withoutGps=()=>run(async()=>{const s=await checkIn(noGps!.action,{tripId:trip.id,prevPointId:last.id,...(noGps!.stopId!=null?{stopId:noGps!.stopId}:{}),manualReason:reason.trim()});setNoGps(null);setReason('');return s;});
  const choose=()=>run(async()=>{const c=choice!;const s=await travelAction(c.action,{...c.body,route:c.options[c.pick]});setChoice(s.routeChoice?.options?.length?{...c,options:s.routeChoice.options,pick:0}:null);return s;});
@@ -279,8 +284,8 @@ function OpenTrip({trip,text,run,onForm}:{trip:TripDetail;text:T;run:Run;onForm:
  const startPoint=trip.points[0];
  const nodes:Node[]=[
   {key:'start',title:trip.startFrom==='home'?text('Left home','ออกจากบ้าน'):text('Left the office','ออกจากออฟฟิศ'),icon:trip.startFrom==='home'?<Home className="h-4 w-4"/>:<Building2 className="h-4 w-4"/>,state:'done',at:startPoint?.at},
-  ...trip.stops.map(s=>{const p=trip.points.find(x=>x.kind==='arrive'&&x.stopId===s.id);return {key:`s${s.id}`,title:s.clientName,sub:s.label,icon:s.arrivedAt?<Check className="h-4 w-4"/>:<MapPin className="h-4 w-4"/>,state:s.arrivedAt?'done':next?.id===s.id?'next':'todo',at:p?.at,leg:legTo(p?.id),plan:s.planKm!=null?{km:s.planKm,via:s.planVia}:undefined,stopId:s.id,manual:!!p?.manualReason} as Node;}),
-  ...(back?[{key:'back',title:text('Back at the office','กลับถึงออฟฟิศ'),icon:<Building2 className="h-4 w-4"/>,state:'done',at:last.at,leg:legTo(last.id),manual:!!last.manualReason} as Node]:[]),
+  ...trip.stops.map(s=>{const p=trip.points.find(x=>x.kind==='arrive'&&x.stopId===s.id);return {key:`s${s.id}`,title:s.clientName,sub:s.label,icon:s.arrivedAt?<Check className="h-4 w-4"/>:<MapPin className="h-4 w-4"/>,state:s.arrivedAt?'done':next?.id===s.id?'next':'todo',at:p?.at,leg:legTo(p?.id),plan:s.planKm!=null?{km:s.planKm,via:s.planVia}:undefined,stopId:s.id,manual:p?.manualReason?p.accuracy!=null?'far':'nogps':undefined} as Node;}),
+  ...(back?[{key:'back',title:text('Back at the office','กลับถึงออฟฟิศ'),icon:<Building2 className="h-4 w-4"/>,state:'done',at:last.at,leg:legTo(last.id),manual:last.manualReason?'nogps':undefined} as Node]:[]),
  ];
  return <>
   {trip.reopened&&<section className="rounded-3xl border border-amber-200 bg-amber-50 p-4 shadow-md shadow-slate-200/60">
@@ -312,7 +317,7 @@ function OpenTrip({trip,text,run,onForm}:{trip:TripDetail;text:T;run:Run;onForm:
      <div className="flex items-baseline justify-between gap-2"><p className={`font-semibold ${n.state==='todo'?'text-slate-400':'text-slate-900'}`}>{n.title}</p>{n.at&&<span className="shrink-0 text-xs text-slate-400">{clock(n.at)}</span>}</div>
      {n.sub&&<p className="truncate text-xs text-slate-500">{n.sub}</p>}
      {n.plan&&!n.leg&&<p className="mt-1 inline-flex max-w-full truncate rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">{money(n.plan.km)} {text('km','กม.')}{n.plan.via?` · ${text('via','ผ่าน')} ${n.plan.via}`:''}</p>}
-     {n.manual&&<p className="mt-1 inline-flex rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800">{text('Without GPS · accounting will check','ไม่มี GPS · ฝ่ายบัญชีจะตรวจ')}</p>}
+     {n.manual&&<p className="mt-1 inline-flex rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800">{n.manual==='far'?text('Far from the pin · accounting will check','ห่างจากหมุด · ฝ่ายบัญชีจะตรวจ'):text('Without GPS · accounting will check','ไม่มี GPS · ฝ่ายบัญชีจะตรวจ')}</p>}
      {n.state==='next'&&n.stopId!=null&&!choice&&<button type="button" onClick={()=>void arrive(n.stopId!)} className={primary+' mt-3 py-3.5'}><MapPin className="h-5 w-5"/>{text("I've arrived",'ถึงแล้ว')}</button>}
      {trip.reopened&&n.state==='next'&&n.stopId!=null&&<button type="button" onClick={()=>setNoGps({action:'arrive',stopId:n.stopId,forgot:true})} className={secondary+' mt-2'}>{text('I was there but forgot to check in','ไปมาแล้วแต่ลืมเช็กอิน')}</button>}
     </div></li>)}</ol>
@@ -321,11 +326,12 @@ function OpenTrip({trip,text,run,onForm}:{trip:TripDetail;text:T;run:Run;onForm:
     <RoutePicker options={choice.options} value={choice.pick} onChange={pick=>setChoice({...choice,pick})} text={text}/>
     <div className="flex gap-2"><button type="button" onClick={()=>void choose()} className="flex-1 rounded-2xl bg-sky-600 py-3 text-sm font-bold text-white">{choice.action==='arrive'?text('Check in','เช็กอิน'):text('Confirm','ยืนยัน')}</button><button type="button" onClick={()=>setChoice(null)} className="rounded-2xl bg-white px-5 text-sm font-semibold text-slate-600 ring-1 ring-slate-200">{text('Cancel','ยกเลิก')}</button></div>
    </div>}
-   {noGps&&<div className="mt-5 space-y-3 rounded-2xl border border-amber-200 bg-amber-50 p-4">
-    <p className="flex items-center gap-2 text-sm font-bold text-amber-900"><AlertTriangle className="h-4 w-4"/>{noGps.forgot?text('Forgot to check in?','ลืมเช็กอิน?'):text('Location not working?','หาตำแหน่งไม่ได้?')}</p>
-    <p className="text-xs leading-relaxed text-amber-900/80">{noGps.action==='arrive'?text('No GPS? We use the client address. Accounting checks it.','ไม่มี GPS? ใช้ที่อยู่ลูกค้าแทน บัญชีจะตรวจ'):text('No GPS? We use the office address. Accounting checks it.','ไม่มี GPS? ใช้ที่อยู่ออฟฟิศแทน บัญชีจะตรวจ')}</p>
-    <textarea value={reason} maxLength={300} rows={2} onChange={e=>setReason(e.target.value)} aria-label={noGps.forgot?text('What happened?','เกิดอะไรขึ้น'):text('Why is GPS not working?','ทำไม GPS ใช้ไม่ได้')} placeholder={noGps.forgot?text('e.g. forgot to tap at 16:30','เช่น ลืมกดตอน 16:30'):text('Why no GPS? e.g. no signal inside','ทำไมไม่มี GPS เช่น ในอาคารไม่มีสัญญาณ')} className={input+' bg-white'}/>
-    <div className="flex gap-2"><button type="button" disabled={reason.trim().length<5} onClick={()=>void withoutGps()} className="flex-1 rounded-2xl bg-amber-600 py-3 text-sm font-bold text-white disabled:bg-slate-300">{text('Check in without GPS','เช็กอินโดยไม่ใช้ GPS')}</button><button type="button" onClick={()=>{setNoGps(null);setReason('');}} className="rounded-2xl bg-white px-5 text-sm font-semibold text-slate-600 ring-1 ring-slate-200">{text('Cancel','ยกเลิก')}</button></div>
+   {noGps&&<div ref={helpRef} className="mt-5 space-y-3 rounded-2xl border border-amber-200 bg-amber-50 p-4">
+    <p className="flex items-center gap-2 text-sm font-bold text-amber-900"><AlertTriangle className="h-4 w-4"/>{noGps.far?text('Not at the map pin?','ไม่ตรงหมุดแผนที่?'):noGps.forgot?text('Forgot to check in?','ลืมเช็กอิน?'):text('Location not working?','หาตำแหน่งไม่ได้?')}</p>
+    <p className="text-xs leading-relaxed text-amber-900/80">{noGps.far?text('Say what happened. Accounting checks it.','บอกเหตุผล บัญชีจะตรวจ'):noGps.action==='arrive'?text('No GPS? We use the client address. Accounting checks it.','ไม่มี GPS? ใช้ที่อยู่ลูกค้าแทน บัญชีจะตรวจ'):text('No GPS? We use the office address. Accounting checks it.','ไม่มี GPS? ใช้ที่อยู่ออฟฟิศแทน บัญชีจะตรวจ')}</p>
+    <textarea value={reason} maxLength={300} rows={2} onChange={e=>setReason(e.target.value)} aria-label={noGps.forgot||noGps.far?text('What happened?','เกิดอะไรขึ้น'):text('Why is GPS not working?','ทำไม GPS ใช้ไม่ได้')} placeholder={noGps.far?text('e.g. the pin is wrong, or I already left','เช่น หมุดผิด หรือออกมาแล้ว'):noGps.forgot?text('e.g. forgot to tap at 16:30','เช่น ลืมกดตอน 16:30'):text('Why no GPS? e.g. no signal inside','ทำไมไม่มี GPS เช่น ในอาคารไม่มีสัญญาณ')} className={input+' bg-white'}/>
+    {noGps.far&&!trip.reopened&&<button type="button" disabled={reason.trim().length<5} onClick={()=>void checkInHere()} className="w-full rounded-2xl bg-amber-600 py-3 text-sm font-bold text-white disabled:bg-slate-300">{text("I'm at the client, check in here",'อยู่ที่ลูกค้าแล้ว เช็กอินตรงนี้')}</button>}
+    <div className="flex gap-2"><button type="button" disabled={reason.trim().length<5} onClick={()=>void withoutGps()} className={`flex-1 rounded-2xl py-3 text-sm font-bold ${noGps.far&&!trip.reopened?'bg-white text-amber-800 ring-1 ring-amber-300 disabled:text-slate-400 disabled:ring-slate-200':'bg-amber-600 text-white disabled:bg-slate-300'}`}>{noGps.far?text('I already left the client','ออกจากลูกค้ามาแล้ว'):text('Check in without GPS','เช็กอินโดยไม่ใช้ GPS')}</button><button type="button" onClick={()=>{setNoGps(null);setReason('');}} className="rounded-2xl bg-white px-5 text-sm font-semibold text-slate-600 ring-1 ring-slate-200">{text('Cancel','ยกเลิก')}</button></div>
    </div>}
    {!back&&!next&&!adding&&!choice&&<div className="mt-5 grid gap-2 border-t border-slate-100 pt-5">
     <button type="button" onClick={()=>void ret()} className={primary}><Building2 className="h-5 w-5"/>{text("I'm back at the office",'กลับถึงออฟฟิศแล้ว')}</button>
@@ -486,7 +492,7 @@ function PastTrip({trip,text,run,language}:{trip:TripDetail;text:T;run:Run;langu
     {evidence.map(f=><EvidenceTile key={f.id} trip={trip} file={f} text={text} run={run}/>)}
     {evidence.length<5&&<button type="button" disabled={busy} onClick={()=>ref.current?.click()} className="flex aspect-[3/4] flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed border-amber-300 bg-amber-50/60 text-amber-700 disabled:opacity-50">{busy?<Loader2 className="h-5 w-5 animate-spin"/>:<Paperclip className="h-5 w-5"/>}<span className="text-xs font-bold">{text('Add file','เพิ่มไฟล์')}</span></button>}
    </div>
-   {error&&<p className="mt-2 rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-700">{error}</p>}
+   {error&&<p className="mt-2 rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-700">{errorText(error,text)}</p>}
   </section>
 
   <section className="space-y-3 pt-1">
@@ -547,7 +553,7 @@ export default function TravelClaims(){
  const navigate=useNavigate();
  const {language}=useLanguage();const th=language==='th';
  const text:T=useCallback((en,thai)=>th?thai:en,[th]);
- const [state,setState]=useState<TravelState|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[done,setDone]=useState<TripSummary|null>(null),[guide,setGuide]=useState(false),[editPayee,setEditPayee]=useState(false),[past,setPast]=useState(false);
+ const [state,setState]=useState<TravelState|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[loadError,setLoadError]=useState(''),[done,setDone]=useState<TripSummary|null>(null),[guide,setGuide]=useState(false),[editPayee,setEditPayee]=useState(false),[past,setPast]=useState(false);
  const [params,setParams]=useSearchParams();
  const fixId=Number(params.get('fix'))||0;
  const setFix=(tripId:number)=>setParams(tripId?{fix:String(tripId)}:{},{replace:true});
@@ -556,11 +562,11 @@ export default function TravelClaims(){
  const fixing=fixId?state?.recent.find(t=>t.id===fixId):undefined;
  const closeGuide=()=>{setGuide(false);try{localStorage.setItem('tbs_travel_guide_seen','1');}catch{setGuide(false);}};
  useEffect(()=>{if(!state?.eligible||state.trip||state.recent.length)return;let seen=false;try{seen=localStorage.getItem('tbs_travel_guide_seen')==='1';}catch{seen=true;}if(!seen)setGuide(true);},[state]);
- useEffect(()=>{let active=true;loadTravel().then(s=>{setMapKey(s.settings?.mapKey);if(active)setState(s);}).catch(e=>{if(active)setError((e as Error).message);});return()=>{active=false;};},[]);
+ useEffect(()=>{let active=true;loadTravel().then(s=>{setMapKey(s.settings?.mapKey);if(active)setState(s);}).catch(e=>{if(active)setLoadError((e as Error).message);});return()=>{active=false;};},[]);
  const run=useCallback(async(fn:()=>Promise<TravelState>)=>{
   setBusy(true);setError('');
   try{const s=await fn();setState(s);if(s.submitted)setDone(s.submitted);}
-  catch(e){const err=e as TravelError;if(err.state)setState(err.state);if(!err.distanceM){setError(err.message);return;}const m=Math.round(err.distanceM),far=m>=1000,client=/client/i.test(err.message);setError(text(`${client?'You are not at the client yet.':'You are not at the office yet.'} (${far?`${money(Math.round(m/100)/10)} km`:`${m} m`} away)`,`${client?'ยังไม่ถึงที่ลูกค้า':'ยังไม่ถึงออฟฟิศ'} (ห่าง ${far?`${money(Math.round(m/100)/10)} กม.`:`${m} ม.`})`));}
+  catch(e){const err=e as TravelError;if(err.state)setState(err.state);if(!err.distanceM){setError(errorText(err.message,text));return;}const m=Math.round(err.distanceM),far=m>=1000,client=/client/i.test(err.message);setError(text(`${client?'You are not at the client yet.':'You are not at the office yet.'} (${far?`${money(Math.round(m/100)/10)} km`:`${m} m`} away)`,`${client?'ยังไม่ถึงที่ลูกค้า':'ยังไม่ถึงออฟฟิศ'} (ห่าง ${far?`${money(Math.round(m/100)/10)} กม.`:`${m} ม.`})`));}
   finally{setBusy(false);}
  },[text]);
  useEffect(()=>{if(state?.trip)setPast(false);},[state?.trip]);
@@ -581,8 +587,9 @@ export default function TravelClaims(){
   {formId>0&&state&&<Suspense fallback={null}><ReimbursementForm key={formId} month="" userId="" ownTrip={formId} onClose={()=>setForm(0)} action={!state.trip&&state.recent.find(t=>t.id===formId)?.canFix?<button type="button" onClick={()=>setFix(formId)} className="w-full rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm font-semibold text-amber-900">{text('Edit or add evidence','แก้ไขหรือเพิ่มหลักฐาน')}</button>:undefined}/></Suspense>}
   {guide&&createPortal(<Guide state={state} text={text} onClose={closeGuide}/>,document.body)}
   <div className="relative -mt-12 space-y-4 px-4 md:mx-auto md:max-w-2xl">
-   {state===null&&!error&&<div className={card+' flex items-center gap-3 text-slate-500'}><Loader2 className="h-5 w-5 animate-spin text-sky-600"/>{text('Loading…','กำลังโหลด…')}</div>}
-   {error&&<p role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm font-medium text-rose-800 shadow-md shadow-slate-200/60">{error}</p>}
+   {state===null&&!loadError&&<div className={card+' flex items-center gap-3 text-slate-500'}><Loader2 className="h-5 w-5 animate-spin text-sky-600"/>{text('Loading…','กำลังโหลด…')}</div>}
+   {loadError&&!state&&<p role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm font-medium text-rose-800 shadow-md shadow-slate-200/60">{errorText(loadError,text)}</p>}
+   {error&&createPortal(<div role="alert" className="fixed inset-x-3 top-[max(0.75rem,env(safe-area-inset-top))] z-[70] mx-auto flex max-w-lg items-start gap-3 rounded-2xl bg-rose-600 p-4 text-sm font-semibold text-white shadow-2xl"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0"/><span className="min-w-0 flex-1">{error}</span><button type="button" onClick={()=>setError('')} aria-label={text('Close','ปิด')} className="-m-2 shrink-0 p-2"><X className="h-4 w-4"/></button></div>,document.body)}
    {busy&&<div className="fixed inset-0 z-50 grid place-items-center bg-slate-900/10 backdrop-blur-[2px]"><div className="flex items-center gap-3 rounded-2xl bg-white px-5 py-4 text-sm font-semibold text-slate-700 shadow-xl"><Loader2 className="h-5 w-5 animate-spin text-sky-600"/>{text('One moment…','สักครู่…')}</div></div>}
    {done&&<section className="overflow-hidden rounded-3xl bg-emerald-600 text-white shadow-lg shadow-emerald-600/25">
     <div className="flex items-center gap-4 p-5"><span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white/20"><CheckCircle2 className="h-7 w-7"/></span><div><p className="text-xs font-semibold text-emerald-100">{text('Claim sent','ส่งเบิกแล้ว')}</p><p className="text-3xl font-extrabold">฿{money(done.total)}</p></div></div>

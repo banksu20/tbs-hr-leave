@@ -80,11 +80,12 @@ window.fetch=async(input,init)=>{
    case 'add-stop':if(['car','motorcycle'].includes(t!.mode)&&!b.route)return json(state({routeChoice:{options:roads(dist(t!.points.at(-1)!,{lat:b.destLat,lng:b.destLng})||5.2,2,t!.points.at(-1)!,{lat:b.destLat,lng:b.destLng})}}));if(b.dealRef)t!.dealRef=[t!.dealRef,b.dealRef].filter(Boolean).join(', ');t!.stops.push({id:++seq,seq:t!.stops.length+1,clientName:b.clientName,label:b.destLabel??'',lat:b.destLat??null,lng:b.destLng??null,arrivedAt:null,planKm:b.route?.km??null,planVia:b.route?.via??null,planShortestKm:b.route?.shortestKm??null});fix={lat:b.destLat,lng:b.destLng,accuracy:20};return json(state());
    case 'arrive':case 'return':{const last=t!.points.at(-1)!;const stop=t!.stops.find(s=>s.id===b.stopId);const here=b.manualReason?(b.action==='arrive'?{lat:stop!.lat,lng:stop!.lng}:office):{lat:b.lat,lng:b.lng};
     if(!b.manualReason&&b.action==='return'&&dist(here,office)>0.2)return json({ok:false,error:'You are not at the office yet.',distanceM:dist(here,office)*1000},422);
+    if(!b.manualReason&&!b.farReason&&b.action==='arrive'&&new URLSearchParams(location.search).get('pin')==='wrong')return json({ok:false,error:'You are not at the client yet.',distanceM:2300},422);
     const perKm=t!.mode==='car'||t!.mode==='motorcycle';
     const plan=b.action==='arrive'&&stop?.planKm!=null?{km:stop.planKm,via:stop.planVia??'',shortestKm:stop.planShortestKm??stop.planKm}:null;
     if(perKm&&!b.route&&!plan)return json(state({routeChoice:{options:roads(dist(last,here)||6.4,t!.points.length,last,here)}}));
     const pick=plan??b.route;
-    const p={id:++seq,kind:b.action==='arrive'?'arrive':'return_office',stopId:b.stopId??null,lat:here.lat,lng:here.lng,accuracy:b.manualReason?null:b.accuracy,manualReason:b.manualReason??null,at:now()};t!.points.push(p);
+    const p={id:++seq,kind:b.action==='arrive'?'arrive':'return_office',stopId:b.stopId??null,lat:here.lat,lng:here.lng,accuracy:b.manualReason?null:b.accuracy,manualReason:b.manualReason??b.farReason??null,at:now()};t!.points.push(p);
     if(b.stopId)t!.stops.find(s=>s.id===b.stopId)!.arrivedAt=now();
     const km=pick?.km??(dist(last,here)||6.4);t!.legs.push({id:++seq,from:last.id,to:p.id,routeKm:km,km,amount:perKm?Math.round(km*t!.rate*100)/100:0,capped:false,via:pick?.via??null,shortestKm:pick?.shortestKm??null});
     fix=b.action==='arrive'?{...office,accuracy:11}:fix;return json(state());}

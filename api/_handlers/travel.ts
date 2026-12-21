@@ -18,7 +18,7 @@ const schema=z.discriminatedUnion('action',[
  z.object({action:z.literal('evidence-add'),tripId:id,...file}),
  z.object({action:z.literal('evidence-remove'),tripId:id,evidenceId:z.string().uuid()}),
  z.object({action:z.literal('add-stop'),tripId:id,dealRef:z.string().trim().max(120).default(''),clientName:z.string().trim().min(1).max(160),destLat:lat.optional(),destLng:lng.optional(),destLabel:z.string().max(300).default(''),route:pick.optional()}),
- z.object({action:z.literal('arrive'),tripId:id,stopId:id,prevPointId:id,lat:lat.optional(),lng:lng.optional(),accuracy:acc,manualReason:manual,route:pick.optional()}),
+ z.object({action:z.literal('arrive'),tripId:id,stopId:id,prevPointId:id,lat:lat.optional(),lng:lng.optional(),accuracy:acc,manualReason:manual,farReason:manual,route:pick.optional()}),
  z.object({action:z.literal('return'),tripId:id,prevPointId:id,lat:lat.optional(),lng:lng.optional(),accuracy:acc,manualReason:manual,route:pick.optional()}),
  z.object({action:z.literal('receipt-read'),...file}),
  z.object({action:z.literal('receipt-add'),tripId:id,kind:z.enum(['toll','parking','grab','taxi','other']),...file,amount:z.number().positive().max(100000),read:readShape.optional(),readSig:z.string().max(128).optional(),separate:z.boolean().optional()}),
@@ -32,7 +32,7 @@ const schema=z.discriminatedUnion('action',[
  z.object({action:z.literal('payee-save'),nameTh:z.string().trim().min(2).max(120),nameEn:z.string().trim().min(2).max(120),position:z.string().trim().min(2).max(120),idNo:z.string().trim().max(20),bank:z.string().trim().min(2).max(80),account:z.string().trim().max(30)}),
 ]);
 type Point={id:number;kind:string;lat:number;lng:number};
-type State={ok?:boolean;statusCode?:number;error?:string;settings?:{officeLat:number|null;officeLng:number|null;radius?:number};trip?:{id:number;mode?:string;points:Point[];stops?:{id:number;lat:number|null;lng:number|null;planKm?:number|string|null;planVia?:string|null;planShortestKm?:number|string|null}[]}|null;backdate?:{allowed?:boolean}};
+type State={ok?:boolean;statusCode?:number;error?:string;settings?:{officeLat:number|null;officeLng:number|null;radius?:number};trip?:{id:number;mode?:string;reopened?:boolean;points:Point[];stops?:{id:number;lat:number|null;lng:number|null;planKm?:number|string|null;planVia?:string|null;planShortestKm?:number|string|null}[]}|null;backdate?:{allowed?:boolean}};
 const CLIENT_RADIUS_M=1000;
 const tidy=(r:ReceiptRead):ReceiptRead=>({amount:r.amount??null,date:r.date??null,kind:r.kind??null,time:r.time??null,isReceipt:r.isReceipt??null,merchant:r.merchant??null,ref:r.ref??null});
 const signRead=(content:string,r:ReceiptRead)=>createHmac('sha256',webhookSecret()??'').update(createHash('sha256').update(content).digest('hex')+'|'+JSON.stringify(tidy(r))).digest('hex');
@@ -102,9 +102,13 @@ export default async function handler(req:VercelRequest,res:VercelResponse){
    if(b.manualReason&&!planned)return json(res,409,{...s,ok:false,error:'Your trip changed on another screen. Please try again.'});
    if(!b.manualReason&&(b.lat==null||b.lng==null))return json(res,422,{error:'Location or distance is missing.'});
    const here=b.manualReason?planned!:{lat:b.lat!,lng:b.lng!};
+   let farReason:string|undefined;
    if(!b.manualReason&&b.action==='arrive'){
     const d=stop?metres(here,{lat:Number(stop.lat),lng:Number(stop.lng)}):0;
-    if(stop&&d-Math.min(b.accuracy??0,500)>Math.max(Number(s.settings?.radius)||0,CLIENT_RADIUS_M))return json(res,422,{...s,ok:false,error:'You are not at the client yet.',distanceM:d});
+    if(stop&&d-Math.min(b.accuracy??0,500)>Math.max(Number(s.settings?.radius)||0,CLIENT_RADIUS_M)){
+     if(b.farReason&&!s.trip?.reopened)farReason=b.farReason;
+     else return json(res,422,{...s,ok:false,error:'You are not at the client yet.',distanceM:d});
+    }
    }else if(!b.manualReason&&office){
     const d=metres(here,office);
     if(d>(Number(s.settings?.radius)||200))return json(res,422,{...s,ok:false,error:'You are not at the office yet.',distanceM:d});
@@ -112,7 +116,7 @@ export default async function handler(req:VercelRequest,res:VercelResponse){
    const from={lat:Number(last.lat),lng:Number(last.lng)};
    const extra:Record<string,unknown>={};
    let km:number;
-   if(found?.planKm!=null){km=Number(found.planKm);extra.route={via:found.planVia??'',shortestKm:Math.min(Number(found.planShortestKm??found.planKm),km)};}
+   if(found?.planKm!=null&&!farReason){km=Number(found.planKm);extra.route={via:found.planVia??'',shortestKm:Math.min(Number(found.planShortestKm??found.planKm),km)};}
    else if(perKm(s.trip?.mode)){
     const key=`${b.action}|${b.tripId}|${last.id}`;
     if(pickOk(key,from,here,b.route)){km=b.route!.km;extra.route={via:b.route!.via,shortestKm:b.route!.shortestKm};}
@@ -123,7 +127,7 @@ export default async function handler(req:VercelRequest,res:VercelResponse){
     }
    }else km=await routeKm(from,here);
    if(b.action==='arrive'&&last.kind==='start_home'&&s.settings?.officeLat!=null&&s.settings.officeLng!=null)extra.officeKm=await routeKm({lat:Number(s.settings.officeLat),lng:Number(s.settings.officeLng)},here);
-   const fix=b.manualReason?{lat:here.lat,lng:here.lng,accuracy:undefined,manualReason:b.manualReason}:{manualReason:undefined};
+   const fix=b.manualReason?{lat:here.lat,lng:here.lng,accuracy:undefined,manualReason:b.manualReason}:{manualReason:farReason,farReason:undefined};
    const {route:_r,...body}=b;void _r;
    out=await call(b.action==='arrive'?'travel-arrive':'travel-return',{...body,...fix,accountId,km,...extra});
   }else if(b.action==='receipt-add'){
