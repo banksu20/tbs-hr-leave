@@ -219,7 +219,7 @@ function ReceiptTile({trip,receipt,text,run}:{trip:TripDetail;receipt:TripReceip
  const proofs=receipt.proofs?.length??0;
  return <>
   <button type="button" onClick={()=>setOpen(true)} className="relative aspect-[3/4] overflow-hidden rounded-2xl bg-slate-100 text-left shadow-sm">
-   {url?<img src={url} alt="" className="h-full w-full object-cover"/>:<span className="grid h-full place-items-center"><Receipt className="h-6 w-6 text-slate-300"/></span>}
+   {receipt.mime==='application/pdf'?<span className="flex h-full flex-col items-center justify-center gap-1 bg-white pb-10 text-slate-500"><FileText className="h-8 w-8"/><span className="text-xs font-bold">PDF</span></span>:url?<img src={url} alt="" className="h-full w-full object-cover"/>:<span className="grid h-full place-items-center"><Receipt className="h-6 w-6 text-slate-300"/></span>}
    {proofs>0&&<span className="absolute top-1.5 left-1.5 inline-flex items-center gap-1 rounded-full bg-emerald-500 px-2 py-0.5 text-[10px] font-bold text-white shadow-sm"><Paperclip className="h-3 w-3"/>{proofs}</span>}
    <span className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/70 to-transparent px-2 pt-6 pb-1.5 text-white"><span className="block text-[11px] font-medium opacity-90">{kindName(receipt.kind,text)}{receipt.needsOriginal?' · '+text('paper','ตัวจริง'):''}</span><span className="block text-sm font-bold">฿{money(receipt.amount)}</span></span>
   </button>
@@ -258,6 +258,8 @@ type Node={key:string;title:string;sub?:string;icon:React.ReactNode;state:'done'
 function OpenTrip({trip,text,run,onForm}:{trip:TripDetail;text:T;run:Run;onForm:()=>void}){
  const [adding,setAdding]=useState(false),[client,setClient]=useState<ClientChoice|null>(null),[place,setPlace]=useState<Place|null>(null),[confirmCancel,setConfirmCancel]=useState(false);
  const [noGps,setNoGps]=useState<{action:'arrive'|'return';stopId?:number;forgot?:boolean;far?:Fix}|null>(null),[reason,setReason]=useState('');
+ const [zero,setZero]=useState(false);
+ const noReceipt=!perKm(trip.mode)&&trip.receipts.length===0;
  const [choice,setChoice]=useState<{action:'arrive'|'return';body:Record<string,unknown>;options:RouteOption[];pick:number}|null>(null);
  const helpRef=useRef<HTMLDivElement>(null);
  useEffect(()=>{if(noGps)helpRef.current?.scrollIntoView({block:'center',behavior:'smooth'});},[noGps]);
@@ -367,9 +369,11 @@ function OpenTrip({trip,text,run,onForm}:{trip:TripDetail;text:T;run:Run;onForm:
 
   <section className="space-y-3 pt-1">
    {arrived&&<button type="button" onClick={onForm} className={secondary}><FileText className="h-4 w-4"/>{text('See the form','ดูใบขอเบิก')}</button>}
-   <button type="button" disabled={!arrived} onClick={()=>void run(()=>travelAction('submit',{tripId:trip.id}))} className="flex w-full items-center justify-between rounded-2xl bg-slate-900 px-5 py-4 text-white shadow-lg shadow-slate-900/20 transition active:scale-[.99] disabled:bg-slate-200 disabled:text-slate-500 disabled:shadow-none">
+   <button type="button" disabled={!arrived} onClick={()=>noReceipt?setZero(true):void run(()=>travelAction('submit',{tripId:trip.id}))} className="flex w-full items-center justify-between rounded-2xl bg-slate-900 px-5 py-4 text-white shadow-lg shadow-slate-900/20 transition active:scale-[.99] disabled:bg-slate-200 disabled:text-slate-500 disabled:shadow-none">
     <span className="text-left"><span className="block text-[15px] font-bold">{text('Finish and claim','จบทริปและเบิก')}</span><span className="block text-xs opacity-75">{!arrived?text('Check in at a client first','เช็กอินที่ลูกค้าก่อน'):back?text('Sends your claim now','ส่งรายการเบิกทันที'):text('Going home after this? Finish here.','ไม่กลับออฟฟิศ? จบทริปได้เลย')}</span></span>
     <span className="text-xl font-extrabold">฿{money(trip.total)}</span></button>
+   {zero&&noReceipt&&<div role="alert" className="space-y-2 rounded-2xl bg-amber-50 p-3 ring-1 ring-amber-200"><p className="flex items-start gap-2 text-sm font-semibold text-amber-900"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0"/>{trip.mode==='grab'?text('No Grab receipt yet. This claim will be ฿0.','ยังไม่มีใบเสร็จ Grab ยอดเบิกจะเป็น ฿0'):text('No taxi receipt yet. This claim will be ฿0.','ยังไม่มีใบเสร็จแท็กซี่ ยอดเบิกจะเป็น ฿0')}</p>
+    <div className="flex gap-2"><button type="button" onClick={()=>setZero(false)} className="flex-1 rounded-xl bg-amber-600 py-3 text-sm font-bold text-white">{text('Add a receipt','เพิ่มใบเสร็จ')}</button><button type="button" onClick={()=>void run(()=>travelAction('submit',{tripId:trip.id}))} className="rounded-xl bg-white px-4 text-sm font-semibold text-slate-700">{text('Send ฿0','ส่ง ฿0')}</button></div></div>}
    {confirmCancel?<div className="flex gap-2 rounded-2xl bg-rose-50 p-2"><button type="button" onClick={()=>void run(()=>travelAction('cancel',{tripId:trip.id}))} className="flex-1 rounded-xl bg-rose-600 py-3 text-sm font-bold text-white">{text('Yes, cancel this trip','ยืนยันยกเลิกทริป')}</button><button type="button" onClick={()=>setConfirmCancel(false)} className="rounded-xl bg-white px-5 text-sm font-semibold text-slate-700">{text('Keep','ไม่ยกเลิก')}</button></div>
     :<button type="button" onClick={()=>setConfirmCancel(true)} className="w-full py-2 text-sm font-semibold text-slate-400">{text('Cancel this trip','ยกเลิกทริปนี้')}</button>}
   </section>
@@ -393,9 +397,11 @@ function PastForm({state,text,run,onClose}:{state:TravelState;text:T;run:Run;onC
  const [stops,setStops]=useState<PastStop[]>([]),[client,setClient]=useState<ClientChoice|null>(null),[place,setPlace]=useState<Place|null>(null),[pick,setPick]=useState(0);
  const [roads,setRoads]=useState<{body:Record<string,unknown>;names:string[];legs:RouteOption[][];picks:number[]}|null>(null);
  const needPlace=perKm(mode);
- const all:PastStop[]=[...stops,...(client&&(place||!needPlace)?[{client,place}]:[])];
+ const ready=!!client&&(!!place||!needPlace);
+ const all:PastStop[]=[...stops,...(ready?[{client:client!,place}]:[])];
+ const half=!ready&&(!!client||!!place)&&stops.length>0;
  const dateOk=!!date&&date>=range.from&&date<=range.to;
- const missing=!dateOk?text('Choose the trip date','เลือกวันที่เดินทาง'):!all.length?(needPlace?text('Choose the client and place','เลือกลูกค้าและสถานที่'):text('Choose the client','เลือกลูกค้า')):needPlace&&all.some(x=>!x.place)?text('Add the place for each client','ใส่สถานที่ของลูกค้าทุกราย'):note.trim().length<5?text('Say why it is late','บอกเหตุผลที่เบิกย้อนหลัง'):'';
+ const missing=!dateOk?text('Choose the trip date','เลือกวันที่เดินทาง'):half?(client?text('Add the place for this client','ใส่สถานที่ของลูกค้ารายนี้'):text('Choose the client for this place','เลือกลูกค้าของสถานที่นี้')):!all.length?(needPlace?text('Choose the client and place','เลือกลูกค้าและสถานที่'):text('Choose the client','เลือกลูกค้า')):needPlace&&all.some(x=>!x.place)?text('Add the place for each client','ใส่สถานที่ของลูกค้าทุกราย'):note.trim().length<5?text('Say why it is late','บอกเหตุผลที่เบิกย้อนหลัง'):'';
  const addMore=()=>{if(client&&(place||!needPlace)){setStops(x=>[...x,{client,place}]);setClient(null);setPlace(null);setPick(n=>n+1);}};
  const send=()=>run(async()=>{
   const list=[];
@@ -451,6 +457,8 @@ function EvidenceTile({trip,file,text,run}:{trip:TripDetail;file:{id:string;mime
 function PastTrip({trip,text,run,language}:{trip:TripDetail;text:T;run:Run;language:string}){
  const ref=useRef<HTMLInputElement>(null);
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[confirmCancel,setConfirmCancel]=useState(false);
+ const [zero,setZero]=useState(false);
+ const noReceipt=!perKm(trip.mode)&&trip.receipts.length===0;
  const evidence=trip.evidence??[];
  const add=async(f:File|undefined)=>{if(!f)return;setError('');setBusy(true);try{const p=await prepareFile(f);if(p.preview)URL.revokeObjectURL(p.preview);await run(()=>travelAction('evidence-add',{tripId:trip.id,mime:p.mime,content:p.content}));}catch(e){setError((e as Error).message);}finally{setBusy(false);if(ref.current)ref.current.value='';}};
  const legTo=(kind:string,stopId?:number)=>{const p=trip.points.find(x=>x.kind===kind&&(stopId==null||x.stopId===stopId));return p?trip.legs.find(l=>l.to===p.id):undefined;};
@@ -496,9 +504,11 @@ function PastTrip({trip,text,run,language}:{trip:TripDetail;text:T;run:Run;langu
   </section>
 
   <section className="space-y-3 pt-1">
-   <button type="button" onClick={()=>void run(()=>travelAction('submit',{tripId:trip.id}))} className="flex w-full items-center justify-between rounded-2xl bg-slate-900 px-5 py-4 text-white shadow-lg shadow-slate-900/20 transition active:scale-[.99]">
+   <button type="button" onClick={()=>noReceipt?setZero(true):void run(()=>travelAction('submit',{tripId:trip.id}))} className="flex w-full items-center justify-between rounded-2xl bg-slate-900 px-5 py-4 text-white shadow-lg shadow-slate-900/20 transition active:scale-[.99]">
     <span className="text-left"><span className="block text-[15px] font-bold">{text('Send for review','ส่งให้บัญชีตรวจ')}</span><span className="block text-xs opacity-75">{text('Accounting checks it before paying.','บัญชีตรวจก่อนจ่าย')}</span></span>
     <span className="text-xl font-extrabold">฿{money(trip.total)}</span></button>
+   {zero&&noReceipt&&<div role="alert" className="space-y-2 rounded-2xl bg-amber-50 p-3 ring-1 ring-amber-200"><p className="flex items-start gap-2 text-sm font-semibold text-amber-900"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0"/>{trip.mode==='grab'?text('No Grab receipt yet. This claim will be ฿0.','ยังไม่มีใบเสร็จ Grab ยอดเบิกจะเป็น ฿0'):text('No taxi receipt yet. This claim will be ฿0.','ยังไม่มีใบเสร็จแท็กซี่ ยอดเบิกจะเป็น ฿0')}</p>
+    <div className="flex gap-2"><button type="button" onClick={()=>setZero(false)} className="flex-1 rounded-xl bg-amber-600 py-3 text-sm font-bold text-white">{text('Add a receipt','เพิ่มใบเสร็จ')}</button><button type="button" onClick={()=>void run(()=>travelAction('submit',{tripId:trip.id}))} className="rounded-xl bg-white px-4 text-sm font-semibold text-slate-700">{text('Send ฿0','ส่ง ฿0')}</button></div></div>}
    <p className="text-center text-xs text-slate-400">{text('Not sent by 7:00 tomorrow? It goes as it is.','ถ้าไม่ส่งภายใน 7 โมงพรุ่งนี้ ระบบจะส่งให้ตามนี้')}</p>
    {confirmCancel?<div className="flex gap-2 rounded-2xl bg-rose-50 p-2"><button type="button" onClick={()=>void run(()=>travelAction('cancel',{tripId:trip.id}))} className="flex-1 rounded-xl bg-rose-600 py-3 text-sm font-bold text-white">{text('Yes, cancel it','ยืนยันยกเลิก')}</button><button type="button" onClick={()=>setConfirmCancel(false)} className="rounded-xl bg-white px-5 text-sm font-semibold text-slate-700">{text('Keep','ไม่ยกเลิก')}</button></div>
     :<button type="button" onClick={()=>setConfirmCancel(true)} className="w-full py-2 text-sm font-semibold text-slate-400">{text('Cancel this claim','ยกเลิกรายการนี้')}</button>}
