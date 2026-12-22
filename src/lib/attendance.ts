@@ -16,6 +16,18 @@ async function call(body?:Record<string,unknown>):Promise<AttendanceState>{
 }
 export const loadAttendance=()=>call();
 export const attendanceAction=(action:string,body:Record<string,unknown>={})=>call({action,...body});
+export type FailStage='photo'|'location'|'saving'|'reload';
+export const reportFailure=(punch:'in'|'out',stage:FailStage,reason?:string)=>{void call({action:'failed',for:punch,stage,reason:(reason??'').slice(0,300)}).catch(()=>undefined);};
+const PENDING='tbs-attendance-pending';
+export const markPending=(punch:'in'|'out')=>{try{localStorage.setItem(PENDING,JSON.stringify({punch,at:Date.now()}));}catch{return;}};
+export const clearPending=()=>{try{localStorage.removeItem(PENDING);}catch{return;}};
+export function takePending(maxAgeMs=15*60000):'in'|'out'|null{
+ let v:{punch?:unknown;at?:unknown}|null=null;
+ try{v=JSON.parse(localStorage.getItem(PENDING)??'null');}catch{v=null;}
+ clearPending();
+ if(!v||(v.punch!=='in'&&v.punch!=='out')||typeof v.at!=='number'||Date.now()-v.at>maxAgeMs)return null;
+ return v.punch;
+}
 
 export const hours=(min:number)=>{const m=Math.max(0,Math.round(min));return `${Math.floor(m/60)}:${String(m%60).padStart(2,'0')}`;};
 export const clock=(iso:string|null|undefined)=>iso?new Date(iso).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Bangkok'}):'—';

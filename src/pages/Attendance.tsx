@@ -2,7 +2,7 @@ import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from 'reac
 import {useNavigate} from 'react-router-dom';
 import {AlertTriangle,ArrowLeft,Building2,Camera,Check,CheckCircle2,Clock3,Home,Loader2,LogIn,LogOut,MapPin,PencilLine,Plus,ShieldCheck,X} from 'lucide-react';
 import {useLanguage} from '@/hooks/useLanguage';
-import {attendanceAction,AttendanceError,prepareSelfie,clock,dayLabel,hours,loadAttendance,weekdays,type AttendanceState,type Fix,type Shift} from '@/lib/attendance';
+import {attendanceAction,AttendanceError,clearPending,markPending,prepareSelfie,reportFailure,takePending,clock,dayLabel,hours,loadAttendance,weekdays,type AttendanceState,type Fix,type Shift} from '@/lib/attendance';
 import {currentPosition,type Fix as Spot} from '@/lib/travel';
 
 type Draft={shiftId?:number;date:string;in:string;out:string;reason:string};
@@ -33,8 +33,13 @@ export default function Attendance(){
  const text=useCallback((en:string,thai:string)=>th?thai:en,[th]);
  const [state,setState]=useState<AttendanceState|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(''),[draft,setDraft]=useState<Draft|null>(null),[now,setNow]=useState(Date.now()),[stage,setStage]=useState<Stage|null>(null),[done,setDone]=useState('');
  useEffect(()=>{const t=setInterval(()=>setNow(Date.now()),15000);return()=>clearInterval(t);},[]);
- const load=useCallback(()=>loadAttendance().then(setState).catch(e=>setError((e as Error).message)),[]);
- useEffect(()=>{void load();},[load]);
+ const load=useCallback(()=>loadAttendance().then(s=>{setState(s);return s;}).catch(e=>{setError((e as Error).message);return null;}),[]);
+ useEffect(()=>{void load().then(s=>{
+  const lost=takePending();
+  if(!s||!lost||(lost==='in')===!!s.open)return;
+  setError(lost==='in'?text('Your clock-in didn’t go through. Please take the photo again.','ลงเวลาเข้าไม่สำเร็จ กรุณาถ่ายรูปใหม่'):text('Your clock-out didn’t go through. Please take the photo again.','ลงเวลาออกไม่สำเร็จ กรุณาถ่ายรูปใหม่'));
+  reportFailure(lost,'reload','page reloaded before sending');
+ });},[load,text]);
  const run=async(key:string,fn:()=>Promise<AttendanceState>)=>{
   setBusy(key);setError('');
   try{setState(await fn());return true;}
@@ -53,16 +58,21 @@ export default function Attendance(){
   const s=spot.current;if(s&&Date.now()-s.at<120000)return Promise.resolve(s.fix);
   return Promise.race([currentPosition(),new Promise<Spot>((resolve,reject)=>setTimeout(()=>spot.current?resolve(spot.current.fix):reject(new Error(text('Can’t find you. Turn on Location for LINE.','หาตำแหน่งไม่เจอ เปิดตำแหน่งให้ LINE'))),15000))]);
  };
- const takePhoto=(a:'in'|'out')=>{setAction(a);setError('');setDone('');camera.current?.click();};
+ useEffect(()=>{const el=camera.current;if(!el)return;const cancel=()=>clearPending();el.addEventListener('cancel',cancel);return()=>el.removeEventListener('cancel',cancel);});
+ const takePhoto=(a:'in'|'out')=>{setAction(a);setError('');setDone('');markPending(a);camera.current?.click();};
  const punch=(file?:File)=>{
-  if(!file)return;
+  if(!file){clearPending();return;}
   void run(action,async()=>{
+   let at:'photo'|'location'|'saving'='photo';
    try{
     setStage('photo');const photo=await prepareSelfie(file);
-    setStage('location');const f=await locate();
-    setStage('saving');const s=await attendanceAction(action,{lat:f.lat,lng:f.lng,accuracy:f.accuracy,photo});
+    at='location';setStage('location');const f=await locate();
+    at='saving';setStage('saving');const s=await attendanceAction(action,{lat:f.lat,lng:f.lng,accuracy:f.accuracy,photo});
     setDone(action);return s;
-   }finally{if(camera.current)camera.current.value='';}
+   }catch(e){
+    if(!(at==='saving'&&e instanceof AttendanceError))reportFailure(action,at,(e as Error)?.message);
+    throw e;
+   }finally{clearPending();if(camera.current)camera.current.value='';}
   });
  };
  useEffect(()=>{if(!done)return;const t=setTimeout(()=>setDone(''),5000);return()=>clearTimeout(t);},[done]);
