@@ -6,7 +6,18 @@
       "dest": "/api/[policy]"
     },
     {
+      "src": "/assets/(.*)",
+      "headers": {
+        "cache-control": "public, max-age=31536000, immutable"
+      },
+      "continue": true
+    },
+    {
       "handle": "filesystem"
+    },
+    {
+      "src": "/assets/.*",
+      "status": 404
     },
     {
       "src": "/api/.*",
