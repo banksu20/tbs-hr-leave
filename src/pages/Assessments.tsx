@@ -43,6 +43,7 @@ export default function Assessments(){
  const lockedNote=<p className="mt-2 flex items-center gap-2 rounded-2xl bg-slate-50 p-3 text-sm text-slate-600"><Lock className="h-4 w-4 shrink-0"/>{text('Done before. Ask HR to reopen it.','เคยทำแล้ว ขอให้ HR เปิดให้ใหม่')}</p>;
  const once=<p className="mt-1 text-[11px] font-semibold text-orange-700">{text('One go only. Answer as you really are.','ทำได้ครั้งเดียว ตอบตามที่เป็นจริง')}</p>;
  const startBtn=(t:Test,n:number)=><button type="button" onClick={()=>open(t)} className="mt-3 w-full rounded-2xl bg-orange-500 py-3.5 font-extrabold text-white">{n?text('Continue','ทำต่อ'):text('Start','เริ่ม')}</button>;
+ const credit='mt-3 text-[11px] text-slate-400';
  const oejts=state?.oejts,ot=oejts?TYPES[oejts.type]:undefined;
 
  return <main className="min-h-dvh bg-slate-100 pb-10">
@@ -110,8 +111,8 @@ export default function Assessments(){
        <div className="flex justify-between text-xs font-semibold"><span className={hi?'text-slate-400':'text-slate-900'}>{l.lo} · {text(l.en[0],l.th[0])}</span><span className={hi?'text-slate-900':'text-slate-400'}>{text(l.en[1],l.th[1])} · {l.hi}</span></div>
        <div className="relative mt-1 h-2 rounded-full bg-slate-100"><div className="absolute top-0 left-1/2 h-2 w-px bg-slate-300"/><div className={`absolute top-0 h-2 rounded-full bg-orange-500 ${hi?'left-1/2':'right-1/2'}`} style={{width:`${w}%`}}/></div>
       </li>;})}</ul>
-      <p className="mt-3 text-[11px] text-slate-500">OEJTS 1.2 · Open Psychometrics · CC BY-NC-SA 4.0</p>
      </>:state.oejtsLocked?lockedNote:<><p className="mt-1 text-sm text-slate-500">{text('32 questions · about 5 min','32 ข้อ · ประมาณ 5 นาที')}</p>{once}{startBtn('oejts',Object.keys(oAnswers).length)}</>}
+     <p className={credit}>OEJTS 1.2 · Open Psychometrics · CC BY-NC-SA 4.0</p>
     </div>
 
     <div className={card}>
@@ -121,6 +122,7 @@ export default function Assessments(){
       <div className="mt-1 h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-orange-500" style={{width:`${((v-1)/4)*100}%`}}/></div>
      </li>;})}</ul>
      :state.locked?lockedNote:<><p className="mt-1 text-sm text-slate-500">{text('60 questions · about 10 min','60 ข้อ · ประมาณ 10 นาที')}</p>{once}{startBtn('bigfive',Object.keys(answers).length)}</>}
+     <p className={credit}>IPIP-Thai · Jatupornphan &amp; Nimnuan, Chula Med J 2013 · CC BY-NC-ND 4.0{th?'':' · English: IPIP, public domain'}</p>
     </div>
 
     <div className={card}>
