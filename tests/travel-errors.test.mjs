@@ -17,7 +17,11 @@ test('changing messages, unknown messages and Thai messages are handled',()=>{
  const th=(_,t)=>t,en=e=>e;
  assert.match(errorText('Starting from home is only for appointments before 10:00. Please start from the office.',th),/10:00/);
  assert.match(errorText('Choose a day in the last 30 days, not today.',th),/30/);
- assert.equal(errorText('n8n exploded',th),'ทำรายการไม่สำเร็จ ลองใหม่อีกครั้ง');
+ assert.equal(errorText('n8n exploded',th),'ทำรายการไม่สำเร็จ ลองใหม่อีกครั้ง (n8n exploded)');
+ assert.equal(errorText('',th),'ทำรายการไม่สำเร็จ ลองใหม่อีกครั้ง');
+ assert.match(errorText('Failed to fetch',th),/อินเทอร์เน็ต/);
+ assert.match(errorText('Load failed',th),/อินเทอร์เน็ต/);
+ assert.match(errorText('This link has expired.',th),/หมดอายุ/);
  assert.equal(errorText('หาไม่เจอ',th),'หาไม่เจอ');
  assert.equal(errorText('Trip not found.',en),'Trip not found.');
 });

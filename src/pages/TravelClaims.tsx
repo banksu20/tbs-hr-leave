@@ -581,6 +581,8 @@ export default function TravelClaims(){
  },[text]);
  useEffect(()=>{if(state?.trip)setPast(false);},[state?.trip]);
  const month=useMemo(()=>monthSummary(state?.recent??[]),[state]);
+ const toFix=(state?.recent??[]).filter(t=>t.canFix&&(t.status==='rejected'||(t.status==='flagged'&&t.flags.includes('no_checkin'))));
+ const openFix=(tripId:number)=>{setFix(tripId);window.scrollTo({top:0,behavior:'smooth'});};
  const day=(d:string)=>new Date(d+'T12:00:00+07:00');
  return <main className="min-h-dvh bg-slate-50 pb-12">
   <header className="relative overflow-hidden rounded-b-[2rem] bg-linear-to-br/srgb from-sky-500 via-sky-600 to-indigo-600 px-5 pt-6 pb-20 text-white">
@@ -606,10 +608,18 @@ export default function TravelClaims(){
     <p className="border-t border-white/15 bg-emerald-700/40 px-5 py-3 text-sm">{done.status==='flagged'?text('Accounting will check this trip first.','ฝ่ายบัญชีจะตรวจทริปนี้ก่อน'):text('Accounting will receive it tomorrow morning.','บัญชีจะได้รับพรุ่งนี้เช้า')}{done.originalsWaiting>0?' '+text('Hand paper receipts to accounting within 7 days.','ส่งใบเสร็จตัวจริงให้บัญชีภายใน 7 วัน'):''}</p>
    </section>}
    {state&&!state.eligible&&<div className={card+' text-center'}><Car className="mx-auto h-8 w-8 text-slate-300"/><p className="mt-2 text-sm text-slate-600">{text('Travel claims are not open for your team yet.','ยังไม่เปิดให้ทีมของคุณเบิกค่าเดินทาง')}</p></div>}
+   {state?.eligible&&!state.trip&&!fixId&&toFix.length>0&&<section className="rounded-3xl border border-amber-200 bg-amber-50 p-4 shadow-md shadow-slate-200/60">
+    <h2 className="flex items-center gap-2 font-bold text-amber-900"><AlertTriangle className="h-4 w-4"/>{text('Fix before it is paid','แก้ไขก่อนจ่ายเงิน')}</h2>
+    <ul className="mt-3 space-y-2">{toFix.map(t=><li key={t.id}><button type="button" onClick={()=>openFix(t.id)} className="flex w-full items-center gap-3 rounded-2xl bg-white p-3 text-left shadow-sm">
+     <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-slate-900">{t.clients.join(', ')} · {tripDate(t.date,language)}</span>
+      <span className="block text-xs text-amber-800">{t.status==='rejected'?text('Sent back','ถูกส่งกลับ')+(t.decisionNote?`: ${t.decisionNote}`:''):text('No check-in at the client','ไม่ได้เช็กอินที่ลูกค้า')}</span></span>
+     <span className="shrink-0 text-sm font-bold text-sky-700">{text('Fix','แก้ไข')}</span></button></li>)}</ul>
+   </section>}
    {state?.eligible&&!state.configured&&<div className={card+' text-center'}><Clock className="mx-auto h-8 w-8 text-slate-300"/><p className="mt-2 text-sm text-slate-600">{text('Not ready yet. Check back soon.','ยังไม่พร้อม รอสักครู่')}</p></div>}
    {fixId>0&&state?.eligible&&state.trip?.id!==fixId&&<section className={card+' space-y-3'}>
     <h2 className="font-bold text-slate-900">{text('Edit this claim or add evidence?','แก้ไขรายการนี้หรือเพิ่มหลักฐาน?')}</h2>
     {fixing&&<div className="flex items-center justify-between gap-3 rounded-2xl bg-slate-50 p-3"><span className="min-w-0"><span className="block truncate text-sm font-semibold text-slate-900">{fixing.clients.join(', ')}</span><span className="text-xs text-slate-500">{tripDate(fixing.date,language)} · {money(fixing.km)} {text('km','กม.')}</span></span><span className="text-lg font-extrabold text-slate-900">฿{money(fixing.total)}</span></div>}
+    {fixing?.status==='rejected'&&fixing.decisionNote&&<p className="rounded-2xl bg-rose-50 p-3 text-sm text-rose-800"><span className="font-semibold">{text('Reason','เหตุผล')}:</span> {fixing.decisionNote}</p>}
     {state.trip?<p className="text-sm text-slate-600">{text('Finish your open trip first, then fix this one.','จบทริปที่เปิดอยู่ก่อน แล้วค่อยแก้รายการนี้')}</p>
      :!fixing?.canFix?<p className="text-sm text-slate-600">{text('Can’t change it now. Tell accounting.','แก้ไม่ได้แล้ว แจ้งบัญชี')}</p>
      :<p className="text-sm text-slate-600">{text('Reopen to fix it. Not paid until you resend.','เปิดแก้ไข จะจ่ายเมื่อส่งใหม่')}</p>}
@@ -626,8 +636,9 @@ export default function TravelClaims(){
      <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-white text-center leading-none shadow-sm"><span><span className="block text-lg font-extrabold text-slate-900">{day(t.date).getDate()}</span><span className="block text-[10px] font-semibold text-slate-500 uppercase">{day(t.date).toLocaleDateString(th?'th-TH':'en-GB',{month:'short',timeZone:'Asia/Bangkok'})}</span></span></span>
      <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-slate-900">{t.clients.join(', ')}</span>
       <span className="mt-1 flex flex-wrap items-center gap-1.5"><span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${statusTone[t.status]}`}>{statusLabel(t.status,text)}</span>{t.backdated&&<span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800">{text('Past trip','ย้อนหลัง')}</span>}<span className="text-[11px] text-slate-500">{money(t.km)} {text('km','กม.')}</span>{t.originalsWaiting>0&&<span className="text-[11px] font-medium text-amber-700">· {text('paper due','ค้างใบเสร็จ')}</span>}</span>
+      {t.status==='rejected'&&t.decisionNote&&<span className="mt-1 block text-[11px] text-rose-700">{text('Reason','เหตุผล')}: {t.decisionNote}</span>}
       {t.status==='flagged'&&t.flags.some(f=>f!=='backdated')&&<span className="mt-1 flex items-center gap-1 text-[11px] text-amber-700"><Flag className="h-3 w-3"/>{t.flags.filter(f=>f!=='backdated').map(f=>flagLabel(f,text)).join(', ')}</span>}
-      <span className="mt-1 flex flex-wrap gap-x-4"><button type="button" onClick={()=>setForm(t.id)} className="py-1 text-xs font-semibold text-sky-700">{text('See the form','ดูใบขอเบิก')}</button>{t.canFix&&!state.trip&&t.id!==fixId&&<button type="button" onClick={()=>{setFix(t.id);window.scrollTo({top:0,behavior:'smooth'});}} className="py-1 text-xs font-semibold text-sky-700">{text('Edit or add evidence','แก้ไขหรือเพิ่มหลักฐาน')}</button>}</span></span>
+      <span className="mt-1 flex flex-wrap gap-x-4"><button type="button" onClick={()=>setForm(t.id)} className="py-1 text-xs font-semibold text-sky-700">{text('See the form','ดูใบขอเบิก')}</button>{t.canFix&&!state.trip&&t.id!==fixId&&<button type="button" onClick={()=>openFix(t.id)} className="py-1 text-xs font-semibold text-sky-700">{text('Edit or add evidence','แก้ไขหรือเพิ่มหลักฐาน')}</button>}</span></span>
      <span className="text-base font-extrabold text-slate-900">฿{money(t.total)}</span></li>)}</ul>
    </section>}
    {state&&<p className="flex items-center justify-center gap-1.5 pt-2 text-xs text-slate-400"><ImagePlus className="h-3.5 w-3.5"/>{text(`Car ฿${money(state.settings.rate)}/km by road · tolls, parking, Grab and taxi by receipt`,`รถส่วนตัว ฿${money(state.settings.rate)}/กม. ตามถนน · ทางด่วน จอดรถ Grab แท็กซี่ ตามใบเสร็จ`)}</p>}

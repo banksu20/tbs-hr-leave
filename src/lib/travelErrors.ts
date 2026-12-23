@@ -74,10 +74,20 @@ const TH:Record<string,string>={
  'The CRM is not available right now. Please try again.':'CRM ใช้งานไม่ได้ตอนนี้ ลองใหม่อีกครั้ง',
  'You do not have a CRM account yet. Ask the CRM admin to add your work email.':'คุณยังไม่มีบัญชี CRM ให้แอดมิน CRM เพิ่มอีเมลงานของคุณ',
  'This client belongs to someone else in the CRM.':'ลูกค้ารายนี้เป็นของคนอื่นใน CRM',
+ 'This link is not valid.':'ลิงก์นี้ใช้ไม่ได้ เปิดหน้าเบิกค่าเดินทางจากเมนู LINE',
+ 'This link has expired.':'ลิงก์นี้หมดอายุแล้ว เปิดหน้าเบิกค่าเดินทางจากเมนู LINE',
+ 'Travel claims are not turned on for you.':'บัญชีของคุณยังเบิกค่าเดินทางไม่ได้',
+ 'Employee not found.':'ไม่พบข้อมูลพนักงาน แจ้ง HR',
+ 'Sign in required':'กรุณาเข้าสู่ระบบผ่าน LINE',
+ 'Check the trip.':'ไม่พบทริปนี้',
+ 'This trip is already gone.':'ทริปนี้ถูกลบแล้ว',
+ 'Unknown travel operation.':'แอปเป็นเวอร์ชันเก่า ปิดแล้วเปิดใหม่',
+ 'Method not allowed':'แอปเป็นเวอร์ชันเก่า ปิดแล้วเปิดใหม่',
 };
 const PATTERNS:[RegExp,(m:RegExpMatchArray)=>string][]=[
  [/^Starting from home is only for appointments before (\d{2}:\d{2})\./,m=>`เริ่มจากบ้านได้เฉพาะนัดก่อน ${m[1]} น. ให้เริ่มจากออฟฟิศ`],
  [/^Choose a day in the last (\d+) days, not today\.$/,m=>`เลือกวันใน ${m[1]} วันที่ผ่านมา ไม่รวมวันนี้`],
+ [/^(Failed to fetch|Load failed|NetworkError|Network request failed)/i,()=>'เชื่อมต่อไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่'],
 ];
 export function errorThai(message:string){
  if(/[฀-๿]/.test(message))return message;
@@ -85,4 +95,4 @@ export function errorThai(message:string){
  for(const [re,make] of PATTERNS){const m=message.match(re);if(m)return make(m);}
  return null;
 }
-export const errorText=(message:string,text:T)=>text(message,errorThai(message)??'ทำรายการไม่สำเร็จ ลองใหม่อีกครั้ง');
+export const errorText=(message:string,text:T)=>text(message,errorThai(message)??`ทำรายการไม่สำเร็จ ลองใหม่อีกครั้ง${message?` (${message.slice(0,120)})`:''}`);
