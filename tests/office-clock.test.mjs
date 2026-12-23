@@ -4,7 +4,7 @@ await db.exec(readFileSync('tests/employee-cancellation.test.mjs','utf8').match(
 const files=JSON.parse(readFileSync('tests/leave-policy.test.mjs','utf8').match(/const files=(\[.*?\]);/s)[1].replaceAll("'",'"'));
 const later=readdirSync('n8n/sql').filter(f=>/^0(4[3-9]|[5-9]\d)_/.test(f)).sort().map(f=>f.replace('.sql',''));
 for(const f of [...files,...later])await db.exec(readFileSync('n8n/sql/'+f+'.sql','utf8'));
-for(const f of ['106_editable_surveys','113_admin_sees_survey_answers','121_crm_hr','123_crm_people_sop','124_kudos_and_summary','125_matrices','126_review_fixes','127_assessments','132_voice_delete','133_bigfive_english','134_bigfive_once','135_crm_photos','136_crm_holidays','146_attendance_failures','147_office_clock','147_office_clock','148_office_skips_wfh','148_office_skips_wfh','149_office_interns','149_office_interns'])await db.exec(readFileSync('n8n/sql/'+f+'.sql','utf8'));
+for(const f of ['106_editable_surveys','113_admin_sees_survey_answers','121_crm_hr','123_crm_people_sop','124_kudos_and_summary','125_matrices','126_review_fixes','127_assessments','132_voice_delete','133_bigfive_english','134_bigfive_once','135_crm_photos','136_crm_holidays','146_attendance_failures','147_office_clock','147_office_clock','148_office_skips_wfh','148_office_skips_wfh','149_office_interns','149_office_interns','150_office_shift_editor','150_office_shift_editor'])await db.exec(readFileSync('n8n/sql/'+f+'.sql','utf8'));
 await q("INSERT INTO tbs_dashboard_accounts(username,password_hash,role) VALUES('crm-hr','test','admin') ON CONFLICT(username) DO UPDATE SET active=true");
 const emp=async(operation,payload)=>(await q('SELECT tbs_cancellation($1,$2::jsonb) r',[operation,JSON.stringify(payload)]))[0].r;
 const crm=async(operation,body={})=>(await q('SELECT tbs_crm_hr($1::jsonb) r',[JSON.stringify({operation,crmUser:'HR',crmRole:'hr',body})]))[0].r;
@@ -138,4 +138,28 @@ test('interns use office clock-in too and are listed on their own',async()=>{
  await q("INSERT INTO tbs_attendance_people(user_id,active,kind,wfh_days) VALUES($1,true,'wfh','{1,2,3,4,5}')",[N]);
  assert.ok(!(await crm('office-overview',{group:'intern'})).people.some(p=>p.id===N));
  assert.equal((await emp('office-state',{accountId:N,ip:office})).open,false);
+});
+
+test('HR can add, edit and delete shifts',async()=>{
+ let o=await crm('office-plan-save',{name:'Late team',days:{'1':['10:00','18:00'],'5':['10:00','17:30']}});
+ assert.equal(o.ok,true);
+ const p=o.plans.find(x=>x.name==='Late team');
+ assert.equal(p.code,'late-team');assert.deepEqual(p.days,{'1':['10:00','18:00'],'5':['10:00','17:30']});
+ assert.equal((await crm('office-plan-save',{name:'late team',days:{'1':['09:00','17:00']}})).statusCode,409);
+ assert.equal((await crm('office-plan-save',{name:'Bad',days:{'1':['18:00','09:00']}})).statusCode,422);
+ assert.equal((await crm('office-plan-save',{name:'Bad',days:{'8':['09:00','17:00']}})).statusCode,422);
+ assert.equal((await crm('office-plan-save',{name:'Bad',days:{}})).statusCode,422);
+ assert.equal((await crm('office-plan-save',{name:'',days:{'1':['09:00','17:00']}})).statusCode,422);
+ o=await crm('office-plan-save',{code:'bill',name:'Bill',days:{'1':['10:00','18:00'],'2':['10:00','18:00'],'3':['10:00','18:00'],'4':['10:00','18:00'],'5':['10:00','17:30']}});
+ assert.deepEqual(o.plans.find(x=>x.code==='bill').days['1'],['10:00','18:00']);
+ assert.equal((await crm('office-plan-save',{code:'nope',name:'X',days:{'1':['09:00','17:00']}})).statusCode,404);
+ assert.equal((await crm('office-plan-remove',{code:'standard'})).statusCode,409);
+ assert.equal((await crm('office-person-plan',{userId:B,plan:'late-team'})).ok,true);
+ assert.equal((await crm('office-plan-remove',{code:'late-team'})).statusCode,409);
+ await crm('office-person-plan',{userId:B,plan:'standard'});
+ o=await crm('office-plan-remove',{code:'late-team'});
+ assert.equal(o.ok,true);assert.ok(!o.plans.some(x=>x.code==='late-team'));
+ const audit=await q("SELECT action FROM tbs_dashboard_account_audit WHERE action LIKE 'crm-office-plan%' ORDER BY id");
+ assert.ok(audit.some(x=>x.action==='crm-office-plan-save')&&audit.some(x=>x.action==='crm-office-plan-remove'));
+ assert.equal((await crm('office-overview')).ok,true);
 });
