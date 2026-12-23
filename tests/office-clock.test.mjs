@@ -4,7 +4,7 @@ await db.exec(readFileSync('tests/employee-cancellation.test.mjs','utf8').match(
 const files=JSON.parse(readFileSync('tests/leave-policy.test.mjs','utf8').match(/const files=(\[.*?\]);/s)[1].replaceAll("'",'"'));
 const later=readdirSync('n8n/sql').filter(f=>/^0(4[3-9]|[5-9]\d)_/.test(f)).sort().map(f=>f.replace('.sql',''));
 for(const f of [...files,...later])await db.exec(readFileSync('n8n/sql/'+f+'.sql','utf8'));
-for(const f of ['106_editable_surveys','113_admin_sees_survey_answers','121_crm_hr','123_crm_people_sop','124_kudos_and_summary','125_matrices','126_review_fixes','127_assessments','132_voice_delete','133_bigfive_english','134_bigfive_once','135_crm_photos','136_crm_holidays','146_attendance_failures','147_office_clock','147_office_clock'])await db.exec(readFileSync('n8n/sql/'+f+'.sql','utf8'));
+for(const f of ['106_editable_surveys','113_admin_sees_survey_answers','121_crm_hr','123_crm_people_sop','124_kudos_and_summary','125_matrices','126_review_fixes','127_assessments','132_voice_delete','133_bigfive_english','134_bigfive_once','135_crm_photos','136_crm_holidays','146_attendance_failures','147_office_clock','147_office_clock','148_office_skips_wfh','148_office_skips_wfh','149_office_interns','149_office_interns'])await db.exec(readFileSync('n8n/sql/'+f+'.sql','utf8'));
 await q("INSERT INTO tbs_dashboard_accounts(username,password_hash,role) VALUES('crm-hr','test','admin') ON CONFLICT(username) DO UPDATE SET active=true");
 const emp=async(operation,payload)=>(await q('SELECT tbs_cancellation($1,$2::jsonb) r',[operation,JSON.stringify(payload)]))[0].r;
 const crm=async(operation,body={})=>(await q('SELECT tbs_crm_hr($1::jsonb) r',[JSON.stringify({operation,crmUser:'HR',crmRole:'hr',body})]))[0].r;
@@ -56,11 +56,12 @@ test('IPv6 phones match the office /64 and the old clock-in is untouched',async(
  assert.equal((await emp('attendance-state',{accountId:A})).ok,true);
 });
 
-test('HR can switch it on for all full-time staff, set shifts, see photos and the month report',async()=>{
+test('HR can switch it on for full-time staff and interns, set shifts, see photos and the month report',async()=>{
  let o=await crm('office-settings-save',{enabled:true});
  assert.equal(o.settings.enabled,true);assert.equal(o.settings.updatedBy,'CRM · HR');
  assert.equal((await emp('office-state',{accountId:B,ip:office})).open,true);
- assert.equal((await emp('office-state',{accountId:I,ip:office})).open,false);
+ assert.equal((await emp('office-state',{accountId:I,ip:office})).open,true);
+ assert.equal((await emp('office-in',{accountId:I,ip:home,photo:pic})).statusCode,428);
  o=await crm('office-person-plan',{userId:B,plan:'bill'});
  assert.equal(o.people.find(p=>p.id===B).plan,'bill');
  assert.equal((await crm('office-person-plan',{userId:B,plan:'nope'})).statusCode,422);
@@ -95,4 +96,46 @@ test('a forgotten clock-out is marked missed after 16 hours',async()=>{
  const st=await emp('office-state',{accountId:B,ip:office});
  assert.equal(st.current,null);assert.equal(st.shifts[0].missedOut,true);
  assert.equal((await emp('office-in',{accountId:B,ip:office,photo:pic})).ok,true);
+});
+
+test('people set to work from home are left out of full-time office clock-in',async()=>{
+ const W='U'+'d'.repeat(32);
+ await q("INSERT INTO tbs_employees(user_id,tbs_id,first_name,last_name,nickname,department,status,employment_type) VALUES($1,40,'Home','H','home','tbs','active','employee')",[W]);
+ await q('INSERT INTO tbs_voice_testers(user_id) VALUES($1) ON CONFLICT DO NOTHING',[W]);
+ assert.equal((await emp('office-state',{accountId:W,ip:office})).open,true);
+ let o=await crm('office-overview');const before=o.staff;
+ assert.ok(o.people.some(p=>p.id===W));
+ await q("INSERT INTO tbs_attendance_people(user_id,active,kind,wfh_days) VALUES($1,true,'wfh','{1,2,3,4,5}')",[W]);
+ assert.equal((await emp('office-state',{accountId:W,ip:office})).open,false);
+ assert.equal((await emp('office-in',{accountId:W,ip:office,photo:pic})).statusCode,403);
+ o=await crm('office-overview');
+ assert.equal(o.staff,before-1);assert.ok(!o.people.some(p=>p.id===W));assert.ok(!o.testers.includes('Home H'));
+ const r=await crm('office-report',{month:'2026-12'});
+ assert.ok(!r.people.some(p=>p.no===40));
+ assert.equal((await crm('office-person-plan',{userId:W,plan:'mgr'})).statusCode,404);
+ await q("UPDATE tbs_attendance_people SET active=false WHERE user_id=$1",[W]);
+ assert.ok((await crm('office-overview')).people.some(p=>p.id===W));
+});
+
+test('interns use office clock-in too and are listed on their own',async()=>{
+ const N='U'+'e'.repeat(32);
+ await q("INSERT INTO tbs_employees(user_id,tbs_id,first_name,last_name,nickname,department,status,employment_type) VALUES($1,91,'Nia','N','nia','SEM','active','intern')",[N]);
+ await q('INSERT INTO tbs_voice_testers(user_id) VALUES($1),($2) ON CONFLICT DO NOTHING',[N,I]);
+ assert.equal((await emp('office-state',{accountId:N,ip:office})).open,true);
+ const full=await crm('office-overview'),interns=await crm('office-overview',{group:'intern'});
+ assert.ok(!full.people.some(p=>p.id===N||p.id===I));
+ assert.deepEqual(interns.people.map(p=>p.id).sort(),[I,N].sort());
+ assert.equal(interns.staff,2);
+ await emp('office-consent',{accountId:N,ip:office});
+ const away=await emp('office-in',{accountId:N,ip:home,photo:pic});
+ assert.equal(away.statusCode,403);assert.match(away.error,/TBS WiFi/);
+ assert.equal((await emp('office-in',{accountId:N,ip:office,photo:pic})).ok,true);
+ assert.ok((await crm('office-overview',{group:'intern'})).shifts.some(x=>x.userId===N));
+ assert.ok(!(await crm('office-overview')).shifts.some(x=>x.userId===N));
+ const r=await crm('office-report',{month:'2026-12',group:'intern'});
+ assert.deepEqual(r.people.map(p=>p.no).sort(),[90,91]);
+ assert.equal((await crm('office-person-plan',{userId:N,plan:'bill'})).ok,true);
+ await q("INSERT INTO tbs_attendance_people(user_id,active,kind,wfh_days) VALUES($1,true,'wfh','{1,2,3,4,5}')",[N]);
+ assert.ok(!(await crm('office-overview',{group:'intern'})).people.some(p=>p.id===N));
+ assert.equal((await emp('office-state',{accountId:N,ip:office})).open,false);
 });
