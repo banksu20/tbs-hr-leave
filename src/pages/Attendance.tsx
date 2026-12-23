@@ -4,6 +4,7 @@ import {AlertTriangle,ArrowLeft,Building2,Camera,Check,CheckCircle2,Clock3,Home,
 import {useLanguage} from '@/hooks/useLanguage';
 import {attendanceAction,AttendanceError,clearPending,markPending,prepareSelfie,reportFailure,takePending,clock,dayLabel,hours,loadAttendance,weekdays,type AttendanceState,type Fix,type Shift} from '@/lib/attendance';
 import {currentPosition,type Fix as Spot} from '@/lib/travel';
+import {Ring} from '@/components/ClockRing';
 
 type Draft={shiftId?:number;date:string;in:string;out:string;reason:string};
 type Stage='photo'|'location'|'saving';
@@ -11,21 +12,6 @@ const field='mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50 p-3 te
 const shell='rounded-3xl bg-white shadow-md shadow-slate-200/60',card=shell+' p-5';
 const addDays=(date:string,n:number)=>new Date(new Date(date+'T00:00:00Z').getTime()+n*864e5).toISOString().slice(0,10);
 const isoDow=(date:string)=>{const d=new Date(date+'T00:00:00Z').getUTCDay();return d===0?7:d;};
-
-function Ring({value,target,live,label,sub}:{value:number;target:number;live:boolean;label:string;sub:string}){
- const r=54,c=2*Math.PI*r,pct=Math.min(1,target?value/target:0),over=value>target;
- return <div className="relative mx-auto h-40 w-40">
-  <svg viewBox="0 0 128 128" className="h-full w-full -rotate-90">
-   <circle cx="64" cy="64" r={r} fill="none" stroke="#e2e8f0" strokeWidth="10"/>
-   <circle cx="64" cy="64" r={r} fill="none" stroke={over?'#f59e0b':'#10b981'} strokeWidth="10" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c*(1-pct)} className="transition-[stroke-dashoffset] duration-700"/>
-  </svg>
-  <div className="absolute inset-0 flex flex-col items-center justify-center">
-   {live&&<span className="mb-0.5 flex items-center gap-1 text-[11px] font-bold text-emerald-600"><span className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75"/><span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500"/></span>{label}</span>}
-   <span className="text-3xl font-extrabold tabular-nums text-slate-900">{hours(value)}</span>
-   <span className="text-xs font-medium text-slate-500">{sub}</span>
-  </div>
- </div>;
-}
 
 export default function Attendance(){
  const navigate=useNavigate();
