@@ -1,6 +1,6 @@
 import liff from '@line/liff';
 export interface OfficeShift {id:number;date:string;in:string;out:string|null;missedOut:boolean;workedMin:number;inPhoto:boolean;outPhoto:boolean}
-export interface OfficeState {open:boolean;consented:boolean;onNetwork:boolean;today:string;settings:{workMinutes:number;photoDays:number};current:OfficeShift|null;shifts:OfficeShift[];weekMin:number}
+export interface OfficeState {open:boolean;consented:boolean;onNetwork:boolean;today:string;shiftToday?:[string,string]|null;settings:{workMinutes:number;photoDays:number};current:OfficeShift|null;shifts:OfficeShift[];weekMin:number}
 export class OfficeError extends Error {constructor(message:string,public status:number,public state?:OfficeState){super(message);}}
 const token=()=>{const t=liff.getAccessToken();if(!t)throw new OfficeError('Please open this page in LINE.',401);return t;};
 async function call(body?:Record<string,unknown>):Promise<OfficeState>{

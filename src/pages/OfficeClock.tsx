@@ -41,7 +41,9 @@ export default function OfficeClock(){
   });
  };
  const current=state?.current;
- const elapsed=current?Math.max(0,Math.floor((now-new Date(current.in).getTime())/60000)):0;
+ const win=state?.shiftToday;
+ const at=(hm:string)=>new Date(`${state?.today}T${hm}:00+07:00`).getTime();
+ const elapsed=current&&win&&current.date===state?.today?Math.max(0,Math.floor((Math.min(now,at(win[1]))-Math.max(new Date(current.in).getTime(),at(win[0])))/60000)):0;
  const live=current?Math.max(0,elapsed-(elapsed>300?60:0)):0;
  const targetMin=state?.settings.workMinutes??480;
  const todayMin=(state?.shifts??[]).filter(s=>s.date===state?.today&&s.id!==current?.id).reduce((a,s)=>a+s.workedMin,0)+live;
