@@ -4,7 +4,7 @@ await db.exec(readFileSync('tests/employee-cancellation.test.mjs','utf8').match(
 const files=JSON.parse(readFileSync('tests/leave-policy.test.mjs','utf8').match(/const files=(\[.*?\]);/s)[1].replaceAll("'",'"'));
 const later=readdirSync('n8n/sql').filter(f=>/^0(4[3-9]|[5-9]\d)_/.test(f)).sort().map(f=>f.replace('.sql',''));
 for(const f of [...files,...later])await db.exec(readFileSync('n8n/sql/'+f+'.sql','utf8'));
-for(const f of ['106_editable_surveys','113_admin_sees_survey_answers','121_crm_hr','123_crm_people_sop','124_kudos_and_summary','125_matrices','126_review_fixes','127_assessments','132_voice_delete','133_bigfive_english','134_bigfive_once','135_crm_photos','136_crm_holidays','146_attendance_failures','147_office_clock','147_office_clock','148_office_skips_wfh','148_office_skips_wfh','149_office_interns','149_office_interns','150_office_shift_editor','151_office_shift_hours','150_office_shift_editor','151_office_shift_hours'])await db.exec(readFileSync('n8n/sql/'+f+'.sql','utf8'));
+for(const f of ['106_editable_surveys','113_admin_sees_survey_answers','121_crm_hr','123_crm_people_sop','124_kudos_and_summary','125_matrices','126_review_fixes','127_assessments','132_voice_delete','133_bigfive_english','134_bigfive_once','135_crm_photos','136_crm_holidays','146_attendance_failures','147_office_clock','147_office_clock','148_office_skips_wfh','148_office_skips_wfh','149_office_interns','149_office_interns','150_office_shift_editor','151_office_shift_hours','152_office_set_clock_out','150_office_shift_editor','151_office_shift_hours','152_office_set_clock_out'])await db.exec(readFileSync('n8n/sql/'+f+'.sql','utf8'));
 await q("INSERT INTO tbs_dashboard_accounts(username,password_hash,role) VALUES('crm-hr','test','admin') ON CONFLICT(username) DO UPDATE SET active=true");
 const emp=async(operation,payload)=>(await q('SELECT tbs_cancellation($1,$2::jsonb) r',[operation,JSON.stringify(payload)]))[0].r;
 const crm=async(operation,body={})=>(await q('SELECT tbs_crm_hr($1::jsonb) r',[JSON.stringify({operation,crmUser:'HR',crmRole:'hr',body})]))[0].r;
@@ -178,4 +178,20 @@ test('worked hours count only time inside the shift',async()=>{
  assert.equal(m['2026-12-26'],0);
  const st=await emp('office-state',{accountId:C,ip:office});
  assert.ok(st.shiftToday===null||Array.isArray(st.shiftToday));
+});
+
+test('HR can set a forgotten clock-out',async()=>{
+ const D='U'+'g'.repeat(32);
+ await q("INSERT INTO tbs_employees(user_id,tbs_id,first_name,last_name,nickname,department,status,employment_type) VALUES($1,92,'Forgot','F','forgot','tbs','active','employee')",[D]);
+ const [{id}]=await q("INSERT INTO tbs_office_shifts(user_id,work_date,in_at,in_ip,missed_out) VALUES($1,'2026-12-22',tbs_office_at('2026-12-22','08:20'),$2,true) RETURNING id",[D,office]);
+ assert.equal((await crm('office-set-out',{id:String(id),time:'8:00'})).statusCode,422);
+ assert.equal((await crm('office-set-out',{id:String(id),time:'08:00'})).statusCode,422);
+ assert.equal((await crm('office-set-out',{id:'999999',time:'17:00'})).statusCode,404);
+ assert.equal((await crm('office-set-out',{id:String(id),time:'17:00'})).ok,true);
+ assert.equal((await crm('office-set-out',{id:String(id),time:'17:30'})).statusCode,409);
+ const o=await crm('office-overview',{from:'2026-12-21',to:'2026-12-27'});
+ const s=o.shifts.find(x=>x.id===id);
+ assert.equal(s.missedOut,false);assert.equal(s.edited,true);assert.equal(s.editedBy,'CRM · HR');assert.equal(s.workedMin,420);
+ const audit=await q("SELECT target FROM tbs_dashboard_account_audit WHERE action='crm-office-set-out'");
+ assert.equal(audit.length,1);assert.match(audit[0].target,/17:00/);
 });
