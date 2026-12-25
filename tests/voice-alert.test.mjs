@@ -4,7 +4,7 @@ await db.exec(readFileSync('tests/employee-cancellation.test.mjs','utf8').match(
 const files=JSON.parse(readFileSync('tests/leave-policy.test.mjs','utf8').match(/const files=(\[.*?\]);/s)[1].replaceAll("'",'"'));
 const later=readdirSync('n8n/sql').filter(f=>/^0(4[3-9]|[5-9]\d)_/.test(f)).sort().map(f=>f.replace('.sql',''));
 for(const f of [...files,...later])await db.exec(readFileSync('n8n/sql/'+f+'.sql','utf8'));
-for(const f of ['106_editable_surveys','113_admin_sees_survey_answers','121_crm_hr','123_crm_people_sop','124_kudos_and_summary','125_matrices','126_review_fixes','127_assessments','132_voice_delete','133_bigfive_english','134_bigfive_once','135_crm_photos','136_crm_holidays','146_attendance_failures','147_office_clock','147_office_clock','148_office_skips_wfh','148_office_skips_wfh','149_office_interns','149_office_interns','150_office_shift_editor','151_office_shift_hours','152_office_set_clock_out','150_office_shift_editor','151_office_shift_hours','152_office_set_clock_out','153_feedback_hr_alert','153_feedback_hr_alert'])await db.exec(readFileSync('n8n/sql/'+f+'.sql','utf8'));
+for(const f of ['106_editable_surveys','113_admin_sees_survey_answers','121_crm_hr','123_crm_people_sop','124_kudos_and_summary','125_matrices','126_review_fixes','127_assessments','132_voice_delete','133_bigfive_english','134_bigfive_once','135_crm_photos','136_crm_holidays','146_attendance_failures','147_office_clock','147_office_clock','148_office_skips_wfh','148_office_skips_wfh','149_office_interns','149_office_interns','150_office_shift_editor','151_office_shift_hours','152_office_set_clock_out','150_office_shift_editor','151_office_shift_hours','152_office_set_clock_out','153_feedback_hr_alert','153_feedback_hr_alert','154_feedback_alert_keeps_last_changed'])await db.exec(readFileSync('n8n/sql/'+f+'.sql','utf8'));
 await q("INSERT INTO tbs_dashboard_accounts(username,password_hash,role) VALUES('crm-hr','test','admin') ON CONFLICT(username) DO UPDATE SET active=true");
 const emp=async(operation,payload)=>(await q('SELECT tbs_cancellation($1,$2::jsonb) r',[operation,JSON.stringify(payload)]))[0].r;
 const crm=async(operation,body={})=>(await q('SELECT tbs_crm_hr($1::jsonb) r',[JSON.stringify({operation,crmUser:'HR',crmRole:'hr',body})]))[0].r;
@@ -20,7 +20,9 @@ test('HR gets a LINE alert for new feedback only when the switch is on',async()=
  assert.equal((await emp('voice-send',{accountId:S,body:'Too cold in here'})).ok,true);
  assert.equal((await jobs()).length,0);
  assert.equal((await crm('voice-alert-save',{on:'yes'})).statusCode,422);
+ await q("UPDATE tbs_voice_settings SET updated_by='CRM · admin'");
  assert.equal((await crm('voice-alert-save',{on:true})).hrAlert,true);
+ assert.equal((await q('SELECT updated_by FROM tbs_voice_settings'))[0].updated_by,'CRM · admin');
  assert.equal((await crm('voice-overview')).settings.hrAlert,true);
  assert.equal((await emp('voice-send',{accountId:S,body:'  '})).statusCode,422);
  assert.equal((await jobs()).length,0);
